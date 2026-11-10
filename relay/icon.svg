@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Nikao (νικάω, "I overcome"): a hand raises a sword. -->
+  <defs>
+    <radialGradient id="glow" cx="512" cy="300" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#34C77B" stop-opacity=".30"/>
+      <stop offset="1" stop-color="#34C77B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7BEAB0"/>
+      <stop offset="1" stop-color="#1E9A5B"/>
+    </linearGradient>
+  </defs>
+  <rect id="bg" width="1024" height="1024" fill="#0A0D0B"/>
+  <rect id="halo" width="1024" height="1024" fill="url(#glow)"/>
+  <g id="art" fill="url(#gold)" stroke="#0A0D0B" stroke-width="10" stroke-linejoin="round">
+    <!-- forearm -->
+    <path d="M452 700 L410 1600 L626 1600 L590 700 Z"/>
+    <!-- blade -->
+    <path d="M512 118 L552 200 L552 540 L472 540 L472 200 Z"/>
+    <path d="M512 170 L512 520" fill="none" stroke-width="8" opacity=".55"/>
+    <!-- crossguard -->
+    <path d="M360 528 Q372 556 400 560 L624 560 Q652 556 664 528 Q668 590 630 596 L394 596 Q356 590 360 528 Z"/>
+    <!-- fist: four fingers wrap the grip, thumb over the top -->
+    <rect x="430" y="596" width="176" height="44" rx="22"/>
+    <rect x="426" y="636" width="180" height="44" rx="22"/>
+    <rect x="430" y="676" width="172" height="44" rx="22"/>
+    <rect x="440" y="716" width="156" height="40" rx="20"/>
+    <path d="M598 604 Q648 612 646 664 Q644 712 600 724 Z"/>
+  </g>
+</svg>

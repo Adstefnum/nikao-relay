@@ -1,0 +1,26 @@
+{
+  "rewrites": [
+    {
+      "source": "/dns/:id",
+      "destination": "/api/dns?id=:id"
+    },
+    {
+      "source": "/app",
+      "destination": "/app/index.html"
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "/app/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/account/digest",
+      "schedule": "0 18 * * 0"
+    },
+    {
+      "path": "/api/account/digest?check=heartbeats",
+      "schedule": "0 9 * * *"
+    }
+  ]
+}

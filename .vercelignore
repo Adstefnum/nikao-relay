@@ -1,0 +1,6 @@
+# Vercel (relay): upload only the relay and the shared engine it imports.
+/*
+!/relay
+!/shared
+/relay/.env*
+/shared/*.test.js

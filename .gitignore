@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+.vercel
+relay/.vercel/
+.env*
+!relay/.env.example
+# hosted web app, built from the nikao app repo (npm run build:web there)
+relay/app/

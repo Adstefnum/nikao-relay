@@ -466,7 +466,7 @@ test('invite: WhatsApped to the linked partner, one use, Google partner only, on
   assert.equal(sent.length, before + 1);
   assert.equal(sent.at(-1).chatId, '37068000001@c.us', 'only to the verified partner number');
   const invite = sent.at(-1).text.match(/invite=([\w-]+)/)[1];
-  assert.match(sent.at(-1).text, /\/partner\?invite=/);
+  assert.match(sent.at(-1).text, /nikao:\/\/partner\?invite=/);
 
   assert.equal((await call(P, { ...me, op: 'accept', invite }))[0], 400, 'not your own partner');
   const [, plain] = await call('./server/account/_create.js', {}, { 'x-forwarded-for': '10.1.0.2' });

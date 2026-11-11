@@ -129,8 +129,8 @@ export default route(async ({ id, key, op, invite, user, kind, ref, approve, val
     if (await limited(`rl:invite:${id}`, 5, 86400)) return [429, { error: 'Too many invites today. Try tomorrow.' }];
     const token = randomBytes(18).toString('base64url');
     await kv('SET', `invite:${token}`, JSON.stringify({ acct: id }), 'EX', 7 * 86400);
-    const url = `${baseUrl(req)}/partner?invite=${token}`;
-    await sendWhatsApp(p.phone, `${p.user} invites you to the Nikao partner view: see their check-ins, approve changes and get an alarm when they need a call.\n\nOpen this link and sign in with Google: ${url}\n\nThe link works once, for 7 days. — Nikao`);
+    const url = `nikao://partner?invite=${token}`; // opens the Android app; there is no web page for partners
+    await sendWhatsApp(p.phone, `${p.user} invites you to the Nikao partner view: see their check-ins, approve changes and get an alarm when they need a call.\n\nOpen this link on the phone that has the Nikao app, and sign in with Google: ${url}\n\nThe link works once, for 7 days. — Nikao`);
     return [200, { sent: true }];
   }
 

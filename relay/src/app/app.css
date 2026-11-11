@@ -36,7 +36,7 @@ h2{font-size:14px;font-weight:500;color:var(--muted);margin:28px 0 10px}
 .btn.ghost{background:transparent;border:1px solid var(--border2);color:var(--text)}
 .btn.ghost:hover{border-color:var(--accent)}
 .btn:disabled{opacity:.45;cursor:default}
-input[type=text],input[type=tel],textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+input[type=text],input[type=tel],input[type=password],textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
 input:focus,textarea:focus{outline:0;border-color:var(--accent)}
 textarea{min-height:140px;font:13px/1.6 ui-monospace,Menlo,monospace;resize:vertical}
 table{width:100%;border-collapse:collapse;font-size:14px}

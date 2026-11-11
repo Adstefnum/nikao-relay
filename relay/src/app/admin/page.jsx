@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 // Nikao's admin: for the owner of the app, over every end user. Every call goes to the relay's admin API,
 // which checks the token from the password on each call; this page only shows what it returns.
-const NAV = [['overview', 'Overview'], ['whatsapp', 'WhatsApp'], ['requests', 'Requests'], ['users', 'Users'], ['suggestions', 'Suggestions'], ['global', 'Global lists'], ['catalog', 'Block lists']];
+const NAV = [['overview', 'Overview'], ['whatsapp', 'WhatsApp'], ['requests', 'Requests'], ['users', 'Users'], ['suggestions', 'Suggestions'], ['global', 'Global lists'], ['catalog', 'Block lists'], ['safety', 'Safety agent']];
 
 const when = (t) => (t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const ago = (t) => {
@@ -52,7 +52,7 @@ export default function Admin() {
   if (me === undefined) return null;
   if (!me) return <SignIn error={error} onDone={(m) => (sessionStorage.setItem('nikaoAdmin', JSON.stringify(m)), setError(''), setMe(m))} onError={setError} />;
 
-  const Page = { overview: Overview, whatsapp: WhatsApp, requests: Requests, users: Users, suggestions: Suggestions, global: GlobalLists, catalog: Catalog }[view];
+  const Page = { overview: Overview, whatsapp: WhatsApp, requests: Requests, users: Users, suggestions: Suggestions, global: GlobalLists, catalog: Catalog, safety: Safety }[view];
   return (
     <div className="shell">
       <aside>
@@ -186,7 +186,7 @@ function WhatsApp({ api }) {
           )}
           {w.configured !== false && (
             <div className="row">
-              {up && w.status !== 'ready' && w.status !== 'qr_ready' && <button className="btn" disabled={!!busy} onClick={act('whatsapp-start')}>Connect</button>}
+              {up && !['ready', 'qr_ready', 'initializing', 'authenticating'].includes(w.status) && <button className="btn" disabled={!!busy} onClick={act('whatsapp-start')}>Connect</button>}
               {up && <button className="btn ghost" disabled={!!busy} onClick={act('whatsapp-restart')}>Restart the session</button>}
               <button className="btn ghost" disabled={!!busy} onClick={reload}>Check again</button>
             </div>
@@ -412,6 +412,25 @@ function Catalog() {
           <Fold title="Sign-in pages where keywords do not apply" right={`${c.KEYWORD_FREE_HOSTS.length} hosts`}><List title="Hosts" items={c.KEYWORD_FREE_HOSTS} /></Fold>
         </>
       )}
+    </>
+  );
+}
+
+const ASKS = [
+  'Run a safety check and explain what failed.',
+  'Pentest my filter: find obscure adult sites and proxies that still get through, then lock them down.',
+  'Search for new web proxies and DNS-over-HTTPS sites and block any that are open.',
+  'Test misspelled searches for adult terms and block the ones that work.',
+];
+/** The safety agent: Claude over MCP tests the filter and adds blocks. It is for the admin only. */
+function Safety() {
+  return (
+    <>
+      <Head title="Safety agent" lead="Claude connects to Nikao over MCP on your computer. It audits, pentests with web search and adds blocks. It can never loosen anything." />
+      <h2>Connect Claude Code</h2>
+      <div className="card"><div className="mono">claude mcp add nikao -- node /path/to/nikao-desktop/desktop/mcp.js</div></div>
+      <h2>Then ask</h2>
+      <div className="stack">{ASKS.map((a) => <div key={a} className="card">{a}</div>)}</div>
     </>
   );
 }

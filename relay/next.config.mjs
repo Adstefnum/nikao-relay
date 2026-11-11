@@ -9,10 +9,14 @@ export default {
   outputFileTracingRoot: repo,
   turbopack: { root: repo },
   experimental: { externalDir: true },
+  async redirects() {
+    return [{ source: '/privacy.html', destination: '/privacy', permanent: true }]; // old links
+  },
   async rewrites() {
     return {
       beforeFiles: [
         { source: '/', destination: '/index.html' }, // the landing page is one static file (public/index.html)
+        { source: '/privacy', destination: '/privacy.html' }, // also one static file
         { source: '/dns/:id', destination: '/api/dns?id=:id' }, // DNS over HTTPS, one address an account
       ],
     };

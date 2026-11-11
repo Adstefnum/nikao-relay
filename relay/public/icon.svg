@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-<!-- Nikao app icon: the emblem from Home (assets/emblem/shield.svg) with its light on. Render: node scripts/icons.mjs -->
+<!-- Nikao app icon: the emblem from Home (assets/emblem/shield.svg) with its light on. For a small icon the emblem is large, the shield edge is brighter and the light is bigger. Render: node scripts/icons.mjs -->
 <rect id="bg" width="1024" height="1024" fill="#1A1A1B"/>
 <g id="art">
-<svg x="290.3" y="132" width="443.4" height="760" viewBox="20 0 280 480">
+<svg x="249.5" y="62" width="525" height="900" viewBox="20 0 280 480">
 
 <defs>
 <clipPath id="L"><rect x="0" y="0" width="160" height="480"/></clipPath><clipPath id="R"><rect x="160" y="0" width="160" height="480"/></clipPath>
@@ -25,10 +25,11 @@
 <text x="160" y="222" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="52" fill="#0C0C0D">νικάω</text>
 <text x="163" y="262" text-anchor="middle" font-family="Georgia,serif" font-size="12" letter-spacing="6" fill="#868682">NIKAO</text>
 
+<path d="M40 84 H280 V206 C280 298 222 352 160 380 C98 352 40 298 40 206 Z" fill="none" stroke="#A1A1A6" stroke-opacity=".85" stroke-width="3.5"/>
 <!-- the light, as components/seal.tsx draws it -->
-<defs><radialGradient id="lightglow"><stop offset="0" stop-color="#4CC38A" stop-opacity=".7"/><stop offset="1" stop-color="#4CC38A" stop-opacity="0"/></radialGradient></defs>
-<circle cx="160" cy="326" r="20" fill="url(#lightglow)"/>
-<circle cx="160" cy="326" r="4.5" fill="#4CC38A"/>
+<defs><radialGradient id="lightglow"><stop offset="0" stop-color="#4CC38A" stop-opacity=".75"/><stop offset="1" stop-color="#4CC38A" stop-opacity="0"/></radialGradient></defs>
+<circle cx="160" cy="326" r="30" fill="url(#lightglow)"/>
+<circle cx="160" cy="326" r="7.5" fill="#4CC38A"/>
 </svg>
 </g>
 </svg>

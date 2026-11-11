@@ -65,3 +65,10 @@ details .body{padding:0 16px 16px;display:flex;flex-direction:column;gap:12px}
 .center img{width:56px;height:56px;border-radius:16px}
 select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:8px 12px}
 .tile{text-align:left}
+
+.doc{max-width:720px;margin:0 auto;padding:32px 16px 64px;font-size:16px;line-height:1.6}
+.doc h1{font-size:28px;letter-spacing:-.02em;margin-bottom:4px}
+.doc h2{font-size:19px;margin:28px 0 8px}
+.doc p{margin:8px 0;color:var(--text2)}
+.doc ul,.doc ol{padding-left:22px;color:var(--text2);display:grid;gap:8px}
+.doc b{color:var(--text)}

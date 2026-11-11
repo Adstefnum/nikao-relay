@@ -4,5 +4,4 @@ node_modules/
 relay/.vercel/
 .env*
 !relay/.env.example
-# hosted web app, built from the nikao app repo (npm run build:web there)
-relay/app/
+relay/.next/

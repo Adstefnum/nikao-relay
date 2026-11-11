@@ -6,8 +6,16 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "node dev.js",
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start",
     "qr": "node qr.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "mongodb": "^7.8.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

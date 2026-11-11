@@ -1,0 +1,139 @@
+import { account, baseUrl, limited, kv, route, sendWhatsApp } from '../_lib.js';
+import { logAlert, ringAlarm } from './_partner.js';
+
+// A blocked try, reported by a device: only the rule's name, never the site. It
+// feeds the partner's weekly digest and a count per account per local day (all
+// devices). Devices post one try per 60 s (shared/tries.js); the relay merges tries
+// from different devices within 60 s too. On the 3rd try of the day the partner is
+// WhatsApped at once (the moment to reach out is now, not on Sunday); later tries the
+// same day send at most one more message every 3 hours.
+export const DAILY = { alertAt: 3, collapseMs: 60_000, repeatSec: 3 * 3600 };
+
+/** Monday of this week (UTC), the key the weekly counts live under. */
+export const weekOf = (t = Date.now()) => {
+  const d = new Date(t);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+
+/** The partner's phone, unless they have none or sent STOP. */
+export async function partnerOf(a) {
+  if (!a.partner) return null;
+  const bound = JSON.parse((await kv('GET', `tok:${a.partner}`)) ?? 'null');
+  return bound && !(await kv('SISMEMBER', 'stopped', bound.phone)) ? bound : null;
+}
+
+// Ways around Nikao the phone reports ({type, detail, at}). The partner hears at once,
+// at most once per type per hour. Only this fixed text is sent, never the device's detail.
+export const TAMPER = {
+  admin_off: 'switched off the uninstall protection, so Nikao can now be uninstalled',
+  blocker_off: 'switched off the Nikao blocker',
+  vpn_off: "had Nikao's DNS filter switched off or replaced by another VPN",
+  notif_off: "switched off Nikao's notification filter",
+  private_dns: 'turned on Private DNS, which can get around the filter',
+  adb: 'turned on USB debugging, which can be used to remove Nikao',
+  auto_time: 'turned off automatic date and time, which can end time limits early',
+  clock: "changed the phone's clock, which can end time limits early",
+  missed_boot: 'started the phone without Nikao running (maybe safe mode)',
+  user_switch: 'switched to another user on the phone, where Nikao does not run',
+  work_profile: 'has a work profile or second space, where Nikao does not run',
+};
+/** A device that was protected and is silent this long gets the partner alerted (daily cron). */
+export const SILENT_MS = 24 * 3600_000;
+
+async function tamper(id, a, t) {
+  const type = typeof t?.type === 'string' && t.type in TAMPER ? t.type : null;
+  if (!type) return [400, { error: 'Unknown tamper type.' }];
+  const k = `tries:${id}:${weekOf()}`;
+  await kv('HINCRBY', k, 'Tried to get around Nikao', 1);
+  await kv('EXPIRE', k, 40 * 86400);
+  await kv('SADD', 'digest', id);
+  if (await limited(`tamper:${id}:${type}`, 1, 3600)) return [200, { ok: true }];
+  await logAlert(id, 'tamper', `The phone ${TAMPER[type]}`);
+  const p = await partnerOf(a);
+  if (p) await sendWhatsApp(p.phone, `Heads up: ${p.user}'s phone ${TAMPER[type]}. Please check in with them. — Nikao`).catch(() => {});
+  return [200, { ok: true }];
+}
+
+/** Device heartbeat (every few hours). A device that comes back after an alert says so. */
+async function beat(id, a) {
+  await kv('SET', `hb:${id}`, String(Date.now()));
+  await kv('SADD', 'hb', id);
+  if (await kv('GET', `hbalert:${id}`)) {
+    await kv('DEL', `hbalert:${id}`);
+    const p = await partnerOf(a);
+    if (p) await sendWhatsApp(p.phone, `${p.user}'s phone is back in touch with Nikao. — Nikao`).catch(() => {});
+  }
+  return [200, { ok: true }];
+}
+
+/** Daily cron: alert the partner once for each protected device that went silent. */
+export async function silentDevices(now = Date.now()) {
+  let sent = 0;
+  for (const id of (await kv('SMEMBERS', 'hb')) ?? []) {
+    const last = Number(await kv('GET', `hb:${id}`));
+    if (!last || now - last < SILENT_MS || (await kv('GET', `hbalert:${id}`))) continue;
+    const a = JSON.parse((await kv('GET', `acct:${id}`)) ?? 'null');
+    const p = a && (await partnerOf(a));
+    if (!p) continue;
+    await kv('SET', `hbalert:${id}`, '1');
+    await sendWhatsApp(p.phone, `${p.user}'s phone has not checked in with Nikao for over a day. The phone may be off or offline, or Nikao may have been removed. Please check in with them. — Nikao`).then(() => sent++, () => {});
+  }
+  return sent;
+}
+
+/** The device's local day if it can be today somewhere on Earth (UTC-12 … UTC+14), else null. */
+export function validDay(day, now = Date.now()) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const lo = new Date(now - 12 * 3600_000).toISOString().slice(0, 10);
+  const hi = new Date(now + 14 * 3600_000).toISOString().slice(0, 10);
+  return day >= lo && day <= hi ? day : null;
+}
+
+/**
+ * Counts a try for the day; on the 3rd (and every 3 hours after) the partner hears at
+ * once: WhatsApp, and a loud alarm on their devices if they use the partner view.
+ */
+async function daily(id, a, day, at, now, rule, base) {
+  const k = `tday:${id}:${day}`;
+  const last = Number(await kv('GET', `tlast:${id}`)) || 0;
+  if (Math.abs(at - last) < DAILY.collapseMs) return Number(await kv('GET', k)) || 0;
+  const n = await kv('INCR', k);
+  await kv('EXPIRE', k, 3 * 86400);
+  await kv('SET', `tlast:${id}`, String(at), 'EX', 3600);
+  await logAlert(id, 'try', rule);
+  if (n < DAILY.alertAt) return n;
+  const p = await partnerOf(a);
+  if (!p && !a.partners?.length) return n;
+  // One key per day: the first alert sets it, and it lapses after 3 hours.
+  if ((await kv('SET', `talert:${id}:${day}`, String(now), 'NX', 'EX', DAILY.repeatSec)) !== 'OK') return n;
+  if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} times today. Please call them now. — Nikao`).catch(() => {});
+  await logAlert(id, 'alarm', `${n} tries today: the call alarm went off`);
+  await ringAlarm(id, a, n, base);
+  return n;
+}
+
+/** The partner the block screen offers to call (from the onboarding answers), if one is linked. */
+async function callee(a) {
+  const p = await partnerOf(a);
+  return p ? { name: 'your partner', phone: p.phone } : null;
+}
+
+export default route(async ({ id, key, rule, day, at, tamper: t, beat: hb }, req) => {
+  const a = await account(id, key);
+  if (!a) return [401, { error: 'Unknown account. Link this device again.' }];
+  if (t) return tamper(id, a, t);
+  if (hb) return beat(id, a);
+  const name = typeof rule === 'string' && rule.trim() ? rule.trim().slice(0, 40) : 'Blocked';
+  const k = `tries:${id}:${weekOf()}`;
+  await kv('HINCRBY', k, name, 1);
+  await kv('EXPIRE', k, 40 * 86400);
+  await kv('SADD', 'digest', id);
+
+  // Older apps send no day: their tries count for the digest only.
+  const now = Date.now();
+  const when = Number.isFinite(at) ? Math.min(at, now) : now;
+  const d = now - when < 86_400_000 ? validDay(day, now) : null;
+  const today = d ? await daily(id, a, d, when, now, name, baseUrl(req)) : 0;
+  return [200, { ok: true, today, partner: await callee(a) }];
+});

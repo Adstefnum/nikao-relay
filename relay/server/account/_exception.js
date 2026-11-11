@@ -1,7 +1,7 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import { applyEdit, mergeList, SELF_SENTENCE, settle } from '../../../shared/engine.js';
 import { account, limited, linked, logSelf, kv, route, saveAccount, sendWhatsApp } from '../_lib.js';
-import { cleanDomain, cleanKeyword, isAdmin } from '../_global.js';
+import { cleanDomain, cleanKeyword } from '../_global.js';
 import { partnerOf } from './_event.js';
 import { notifyPartners } from './_partner.js';
 
@@ -59,7 +59,7 @@ export default route(async ({ id, key, op = 'list', kind, value, reason, reqId, 
     const rids = (await kv('SMEMBERS', `exreqs:acct:${id}`)) ?? [];
     const all = (await Promise.all(rids.map(loadReq))).filter(Boolean).sort((x, y) => y.created - x.created);
     const selfLog = ((await kv('LRANGE', `selflog:${id}`, 0, 19)) ?? []).map((x) => JSON.parse(x)).map(({ reasons, at, applyAt }) => ({ reasons, at, applyAt }));
-    return [200, { requests: all.map(view), isAdmin: isAdmin(a), hasPartner: linked(a), selfLog, sentence: SELF_SENTENCE }];
+    return [200, { requests: all.map(view), hasPartner: linked(a), selfLog, sentence: SELF_SENTENCE }];
   }
 
   if (op === 'create') {

@@ -37,11 +37,9 @@ const builtIn = () =>
     apps: new Set(Object.values(CATEGORIES).flatMap((c) => c.apps ?? []).map((a) => a.toLowerCase())),
   });
 
-export default route(async ({ id, key, op = 'suggest', items, item }) => {
-  const a = await account(id, key);
-  if (!a) return [401, { error: 'Unknown account. Link this device again.' }];
-
+export default route(async ({ id, key, admin, op = 'suggest', items, item }) => {
   if (op === 'suggest') {
+    if (!(await account(id, key))) return [401, { error: 'Unknown account. Link this device again.' }];
     if (!Array.isArray(items)) return [400, { error: 'No items.' }];
     if (await limited(`sugg:rl:${id}`, 20, 86400)) return [429, { error: 'Too many suggestions today.' }];
     const g = await getGlobal();
@@ -57,7 +55,7 @@ export default route(async ({ id, key, op = 'suggest', items, item }) => {
     return [200, { added }];
   }
 
-  if (!isAdmin(a)) return [403, { error: 'Admins only.' }];
+  if (!isAdmin(admin)) return [403, { error: 'Admins only.' }];
   if (op === 'suggestions') {
     const flat = (await kv('ZREVRANGE', 'sugg:top', 0, 99, 'WITHSCORES')) ?? [];
     const out = [];

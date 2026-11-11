@@ -1,9 +1,10 @@
-import { account, openwa, readList, kv, route, sendWhatsApp, validPhone } from '../_lib.js';
+import { clientIp, limited, openwa, readList, kv, route, sendWhatsApp, validPhone } from '../_lib.js';
 import { accounts } from '../_db.js';
-import { cleanGlobal, dropGlobalCache, getGlobal, GLOBAL_KEY, isAdmin } from '../_global.js';
+import { adminToken, cleanGlobal, dropGlobalCache, getGlobal, GLOBAL_KEY, isAdmin } from '../_global.js';
 import { loadReq, saveReq, sendCode, view } from './_exception.js';
 
 // Admin panel API (Nikao's own admin only, checked on every call):
+// login  → { password }: a token for 12 hours; 5 tries in 15 minutes from one address
 // list   → open exception requests (with who asked), the global lists and recent
 //          self-approved loosenings (users with no partner)
 // decide → { reqId, approve, note }: a request now goes straight to the partner (or
@@ -14,10 +15,13 @@ import { loadReq, saveReq, sendCode, view } from './_exception.js';
 // whatsapp → the state of the OpenWA session that sends Nikao's messages, with the QR to scan when it waits for one
 // whatsapp-start | whatsapp-restart → start the session (restart stops it first, for a session that hangs)
 // whatsapp-test → { phone }: sends one test message
-export default route(async ({ id, key, op = 'list', reqId, approve, note, global, phone }) => {
-  const a = await account(id, key);
-  if (!a) return [401, { error: 'Unknown account. Link this device again.' }];
-  if (!isAdmin(a)) return [403, { error: 'Admins only.' }];
+export default route(async ({ admin, password, op = 'list', reqId, approve, note, global, phone }, req) => {
+  if (op === 'login') {
+    if (await limited(`admin:rl:${clientIp(req)}`, 5, 900)) return [429, { error: 'Too many tries. Wait 15 minutes.' }];
+    const token = adminToken(password);
+    return token ? [200, { token }] : [403, { error: 'Wrong password.' }];
+  }
+  if (!isAdmin(admin)) return [403, { error: 'Admins only.' }];
 
   if (op === 'list') {
     const rids = (await kv('SMEMBERS', 'exreqs:pending')) ?? [];

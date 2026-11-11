@@ -1,11 +1,24 @@
 import { CATALOG, hostOf, kwKey, parseSite, useCatalog } from '../../shared/engine.js';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { kv } from './_lib.js';
 
-// Admin: a Google-signed-in account whose verified email is in ADMIN_EMAILS
-// (comma list, e.g. "stephen.adesinajobs@gmail.com"). Unset = nobody is admin.
-export function isAdmin(a) {
-  const list = (process.env.ADMIN_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return !!(a?.google && typeof a.email === 'string' && a.email && list.includes(a.email.toLowerCase()));
+// Admin: the owner of Nikao, with a password that only they know (ADMIN_PASSWORD; unset = nobody is admin).
+// The password gives a token for 12 hours; every admin call carries the token. A new password or a new
+// NIKAO_SECRET ends every token.
+const HOURS = 12;
+const same = (x, y) => timingSafeEqual(createHash('sha256').update(String(x)).digest(), createHash('sha256').update(String(y)).digest());
+const sign = (exp) => createHmac('sha256', `${process.env.NIKAO_SECRET}|${process.env.ADMIN_PASSWORD}`).update(`admin|${exp}`).digest('base64url');
+const set = () => (process.env.ADMIN_PASSWORD ?? '').length >= 12 && !!process.env.NIKAO_SECRET; // a short password is no password
+/** The token for a correct password, or null. */
+export function adminToken(password) {
+  if (!set() || typeof password !== 'string' || !same(password, process.env.ADMIN_PASSWORD)) return null;
+  const exp = Date.now() + HOURS * 3600_000;
+  return `${exp}.${sign(exp)}`;
+}
+export function isAdmin(token) {
+  if (!set() || typeof token !== 'string') return false;
+  const [exp, mac] = token.split('.');
+  return Number(exp) > Date.now() && same(mac, sign(exp));
 }
 
 // ---- global lists: admin-approved allows and extra blocks for every user.

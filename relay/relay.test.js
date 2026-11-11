@@ -349,23 +349,26 @@ test('tamper: partner alerted at once, once per type per hour; silent phone aler
   assert.match(toPartner().at(-1).text, /back in touch/);
 });
 
-test('admin: only ADMIN_EMAILS accounts; exception request → admin → partner code → allow entry', async () => {
-  process.env.ADMIN_EMAILS = 'Admin@Example.com, other@example.com';
-  const [, admin] = await call('./server/account/_google.js', { idToken: 'good:admin@example.com' });
-  assert.equal(admin.isAdmin, true);
+test('admin: only with the password; exception request → admin → partner code → allow entry', async () => {
+  const A = './server/account/_admin.js';
+  process.env.ADMIN_PASSWORD = 'a-test-password';
+  assert.equal((await call(A, { op: 'login', password: 'wrong-password' }))[0], 403);
+  assert.equal((await call(A, { op: 'login' }))[0], 403);
+  const pass = (await call(A, { op: 'login', password: 'a-test-password' }))[1].token;
+  const [, other] = await call('./server/account/_google.js', { idToken: 'good:other@example.com' });
   const [, user] = await call('./server/account/_google.js', { idToken: 'good:user@example.com' });
-  assert.equal(user.isAdmin, false);
   const me = { id: user.id, key: user.key };
 
-  // A non-admin is refused every admin action, even with a valid account.
+  // No token, no admin action: a valid account, a made-up token and an old token are all refused.
+  assert.equal((await call(A, { admin: `${Date.now() + 9e6}.AAAA` }))[0], 403);
+  assert.equal((await call(A, { admin: pass.replace(/^\d+/, (e) => String(Number(e) + 1)) }))[0], 403, 'a changed expiry breaks the signature');
   for (const op of ['list', 'decide', 'global', 'users', 'whatsapp', 'whatsapp-start', 'whatsapp-restart', 'whatsapp-test']) {
     const [s, body] = await call('./server/account/_admin.js', { ...me, op, reqId: 'x', approve: true, global: { allow: ['evil.com'] } });
     assert.equal(s, 403, op);
     assert.match(body.error, /Admins only/);
   }
-  assert.equal((await call('./server/account/_admin.js', { id: admin.id, key: 'wrong' }))[0], 401);
   // The admin sees every account: what it manages, with no key and no full account id.
-  const boss = { id: admin.id, key: admin.key };
+  const boss = { admin: pass };
   const [, { users }] = await call('./server/account/_admin.js', { ...boss, op: 'users' });
   const row = users.find((u) => u.email === 'user@example.com');
   assert.deepEqual([row.id, row.hasPartner, row.blocks], [user.id.slice(0, 6), false, 0]);
@@ -395,10 +398,9 @@ test('admin: only ADMIN_EMAILS accounts; exception request → admin → partner
   const [, kw] = await call('./server/account/_exception.js', { ...me, op: 'create', kind: 'keyword', value: 'Sussex', reason: 'I live there' });
   const [, mine] = await call('./server/account/_exception.js', me);
   assert.equal(mine.requests.length, 2);
-  assert.equal(mine.isAdmin, false);
   assert.equal(mine.hasPartner, true);
 
-  const asAdmin = { id: admin.id, key: admin.key };
+  const asAdmin = { admin: pass };
   const [, panel] = await call('./server/account/_admin.js', asAdmin);
   assert.deepEqual(panel.requests.map((r) => r.value).sort(), ['docs.example.org', 'sussex']);
   assert.ok(!JSON.stringify(panel).includes('"code"'));
@@ -416,7 +418,7 @@ test('admin: only ADMIN_EMAILS accounts; exception request → admin → partner
   assert.ok((await call('./server/policy/get.js', me))[1].policy.allow.includes('docs.example.org'));
   assert.equal((await call('./server/account/_exception.js', { ...me, op: 'apply', reqId: request.id, code }))[0], 409, 'used once');
   // Another user can't touch this request.
-  assert.equal((await call('./server/account/_exception.js', { id: admin.id, key: admin.key, op: 'apply', reqId: request.id, code }))[0], 404);
+  assert.equal((await call('./server/account/_exception.js', { id: other.id, key: other.key, op: 'apply', reqId: request.id, code }))[0], 404);
 
   // Global lists: cleaned, saved, served in the catalog and used by the DNS filter.
   const [, g] = await call('./server/account/_admin.js', { ...asAdmin, op: 'global', global: { allow: ['ok.example.com', 'bad input'], allowKeywords: [], block: ['blockme.example'], blockKeywords: ['xyzword'] } });
@@ -429,8 +431,16 @@ test('admin: only ADMIN_EMAILS accounts; exception request → admin → partner
   const { matchDomain } = await import('../shared/engine.js');
   assert.equal(matchDomain(await compiledFor(me.id), 'blockme.example').name, 'Nikao list');
   await call('./server/account/_admin.js', { ...asAdmin, op: 'global', global: {} });
-  delete process.env.ADMIN_EMAILS;
-  assert.equal((await call('./server/account/_admin.js', asAdmin))[0], 403, 'no ADMIN_EMAILS = no admin');
+  // 5 tries in 15 minutes from one address: then even the right password waits.
+  const from = { 'x-forwarded-for': '9.9.9.9' };
+  for (let i = 0; i < 5; i++) await call(A, { op: 'login', password: 'guess-number-' + i }, from);
+  assert.equal((await call(A, { op: 'login', password: 'a-test-password' }, from))[0], 429);
+  process.env.ADMIN_PASSWORD = 'another-password';
+  assert.equal((await call(A, asAdmin))[0], 403, 'a new password ends the old token');
+  process.env.ADMIN_PASSWORD = 'short';
+  assert.equal((await call(A, { op: 'login', password: 'short' }))[0], 403, 'a short password is refused');
+  delete process.env.ADMIN_PASSWORD;
+  assert.equal((await call(A, { op: 'login', password: '' }))[0], 403, 'no ADMIN_PASSWORD = no admin');
 });
 
 // ---- partner in the app: invite, home view, approvals, alarm
@@ -595,15 +605,14 @@ test('no partner: exceptions are self-approved with the sentence, wait 24 h, one
 });
 
 test('block suggestions: distinct accounts, no ids stored, built-ins skipped, rate limit, admin promote and dismiss', async () => {
-  process.env.ADMIN_EMAILS = 'boss@example.com';
+  process.env.ADMIN_PASSWORD = 'a-test-password';
   const S = './server/account/_suggest.js';
   const users = [];
   for (const n of [1, 2, 3]) {
     const [, u] = await call('./server/account/_google.js', { idToken: `good:sugg${n}@example.com` });
     users.push({ id: u.id, key: u.key });
   }
-  const [, boss] = await call('./server/account/_google.js', { idToken: 'good:boss@example.com' });
-  const asBoss = { id: boss.id, key: boss.key };
+  const asBoss = { admin: (await call('./server/account/_admin.js', { op: 'login', password: 'a-test-password' }, { 'x-forwarded-for': '8.8.8.8' }))[1].token };
   const items = [
     { type: 'site', value: 'https://www.TrapSite.example/' },
     { type: 'site', value: 'pornhub.com' }, // built-in: skipped
@@ -649,5 +658,5 @@ test('block suggestions: distinct accounts, no ids stored, built-ins skipped, ra
   assert.equal((await call(S, { ...users[2], op: 'suggest', items: [] }))[0], 429);
 
   await call('./server/account/_admin.js', { ...asBoss, op: 'global', global: {} });
-  delete process.env.ADMIN_EMAILS;
+  delete process.env.ADMIN_PASSWORD;
 });

@@ -1,11 +1,9 @@
 'use client';
 
-import Script from 'next/script';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 // Nikao's admin: for the owner of the app, over every end user. Every call goes to the relay's admin API,
-// which checks the signed-in account against ADMIN_EMAILS each time; this page only shows what it returns.
-const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID; // the web client, also listed in GOOGLE_CLIENT_IDS
+// which checks the token from the password on each call; this page only shows what it returns.
 const NAV = [['overview', 'Overview'], ['whatsapp', 'WhatsApp'], ['requests', 'Requests'], ['users', 'Users'], ['suggestions', 'Suggestions'], ['global', 'Global lists'], ['catalog', 'Block lists']];
 
 const when = (t) => (t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
@@ -23,7 +21,7 @@ async function post(path, body) {
 }
 
 export default function Admin() {
-  const [me, setMe] = useState(undefined); // undefined: not read yet; null: signed out; { id, key, email }
+  const [me, setMe] = useState(undefined); // undefined: not read yet; null: signed out; { token }
   const [error, setError] = useState('');
   const [view, setView] = useState('overview');
   const [requests, setRequests] = useState(0);
@@ -44,9 +42,9 @@ export default function Admin() {
   // Every admin call: the account goes with it, and a refusal signs the page out.
   const api = useCallback(async (path, body = {}) => {
     try {
-      return await post(path, { id: me.id, key: me.key, ...body });
+      return await post(path, { admin: me.token, ...body });
     } catch (e) {
-      if (/Admins only|Unknown account/.test(e.message)) signOut(e.message);
+      if (e.message === 'Admins only.') signOut('Sign in again.'); // the token lasts 12 hours
       throw e;
     }
   }, [me, signOut]);
@@ -65,7 +63,7 @@ export default function Admin() {
             {k === 'requests' && requests > 0 && <span className="badge">{requests}</span>}
           </button>
         ))}
-        <div className="who">{me.email}<br /><a href="#" onClick={(e) => (e.preventDefault(), signOut())}>Sign out</a></div>
+        <div className="who"><a href="#" onClick={(e) => (e.preventDefault(), signOut())}>Sign out</a></div>
       </aside>
       <main><Page key={view} api={api} go={(k) => (location.hash = k)} onRequests={setRequests} /></main>
     </div>
@@ -73,34 +71,23 @@ export default function Admin() {
 }
 
 function SignIn({ error, onDone, onError }) {
-  const slot = useRef(null);
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    if (!loaded && !window.google?.accounts?.id) return;
-    window.google.accounts.id.initialize({
-      client_id: CLIENT_ID,
-      callback: async ({ credential }) => {
-        try {
-          const r = await post('google', { idToken: credential });
-          if (!r.isAdmin) return onError(`${r.email} is not an admin of Nikao.`);
-          onDone({ id: r.id, key: r.key, email: r.email });
-        } catch (e) {
-          onError(e.message);
-        }
-      },
-    });
-    window.google.accounts.id.renderButton(slot.current, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
-  }, [loaded]);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    await post('admin', { op: 'login', password }).then(onDone, (err) => onError(err.message));
+    setBusy(false);
+  };
   return (
     <div className="center">
-      <Script src="https://accounts.google.com/gsi/client" onReady={() => setLoaded(true)} />
-      <div className="box">
+      <form className="box" onSubmit={submit}>
         <img src="/icon.svg" alt="" />
         <h1>Nikao admin</h1>
-        {!CLIENT_ID && <div className="msg" role="alert">NEXT_PUBLIC_GOOGLE_CLIENT_ID is not set on the relay.</div>}
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" aria-label="Admin password" autoComplete="current-password" autoFocus />
         {error && <div className="msg" role="alert">{error}</div>}
-        <div ref={slot} />
-      </div>
+        <button className="btn" disabled={busy || !password}>Sign in</button>
+      </form>
     </div>
   );
 }

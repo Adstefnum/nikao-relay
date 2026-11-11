@@ -86,8 +86,9 @@ export default route(async ({ admin, password, op = 'list', reqId, approve, note
       }
       const s = await openwa();
       if (!s.ok) return [200, { configured: true, reachable: true, error: s.body.message ?? `OpenWA answered ${s.status}` }];
-      const qr = s.body.status === 'qr_ready' ? (await openwa('/qr')).body.qrCode ?? null : null;
-      return [200, { configured: true, reachable: true, status: s.body.status, phone: s.body.phone ?? s.body.phoneNumber ?? '', name: s.body.name ?? '', qr }];
+      // OpenWA can keep the state "initializing" while a QR code waits: ask for the code in every state but "ready".
+      const qr = s.body.status === 'ready' ? null : (await openwa('/qr')).body.qrCode ?? null;
+      return [200, { configured: true, reachable: true, status: qr ? 'qr_ready' : s.body.status, phone: s.body.phone ?? s.body.phoneNumber ?? '', name: s.body.name ?? '', qr }];
     } catch (e) {
       // Not reachable (down, wrong address, timeout): the page says so instead of a generic error.
       return [200, { configured: true, reachable: false, error: String(e.message ?? e) }];

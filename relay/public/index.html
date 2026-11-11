@@ -5,72 +5,125 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nikao: easy to block, hard to unblock</title>
 <meta name="description" content="Nikao blocks porn and the ways around a filter on your phone and computer. Easy to block. Hard to unblock. A partner approves every change.">
+<meta name="theme-color" content="#0E0E0F">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Baskerville:ital@1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Libre+Baskerville:ital@1&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0A0D0B;--card:#131815;--raised:#1B221E;--border:rgba(220,255,235,.08);--border2:rgba(220,255,235,.16);--text:#EEF5F0;--text2:#94A49B;--muted:#808D86;--accent:#34C77B;--accent2:#4FDA92;--soft:rgba(52,199,123,.12);--on:#04140B}
+/* The app's graphite palette (constants/theme.ts in the app repo): desk < panel < card. Green is the only
+   colour and it means "Nikao is doing its work": the primary action and a light that is on. */
+:root{--base:#0E0E0F;--bg:#1A1A1B;--card:#242425;--raised:#2E2E30;--border:rgba(255,255,255,.07);--border2:rgba(255,255,255,.14);--text:#F5F5F3;--text2:#A6A6A2;--muted:#868682;--accent:#4CC38A;--bright:#63D69D;--glow:rgba(76,195,138,.32);--on:#06140C}
 *{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font:16px/1.6 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;scrollbar-color:var(--raised) var(--base)}
+body{background:var(--base);color:var(--text);font:400 17px/1.55 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+::selection{background:var(--accent);color:var(--on)}
 a{color:inherit;text-decoration:none}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-nav{display:flex;align-items:center;justify-content:space-between;height:72px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:18px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+img{display:block;max-width:100%;height:auto}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;justify-content:space-between;height:76px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;font-size:18px}
 .brand img{width:32px;height:32px;border-radius:9px}
-.navlinks{display:flex;gap:24px;align-items:center;color:var(--text2);font-size:15px}
-.navlinks a:hover{color:var(--text)}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 24px;border-radius:999px;font-weight:600;font-size:15px;transition:background .15s,transform .15s,border-color .15s}
+.navlinks{display:flex;gap:28px;align-items:center;color:var(--text2);font-size:15px;font-weight:500}
+.navlinks a:not(.btn):hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 26px;border-radius:999px;font-weight:600;font-size:16px;transition:background .15s,transform .15s,border-color .15s}
 .btn:active{transform:scale(.98)}
 .btn-primary{background:var(--accent);color:var(--on)}
-.btn-primary:hover{background:var(--accent2)}
+.btn-primary:hover{background:var(--bright)}
 .btn-ghost{border:1px solid var(--border2);color:var(--text)}
-.btn-ghost:hover{border-color:var(--accent);color:var(--accent2)}
+.btn-ghost:hover{border-color:var(--accent)}
 .btn-sm{height:40px;padding:0 18px;font-size:14px}
-header.hero{position:relative;padding:72px 0 88px;text-align:center;overflow:hidden}
-header.hero::before{content:"";position:absolute;inset:-200px 0 auto;height:600px;background:radial-gradient(closest-side,rgba(52,199,123,.18),transparent);pointer-events:none}
-.eyebrow{display:inline-block;color:var(--accent2);background:var(--soft);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;letter-spacing:.02em}
-h1{font-size:clamp(40px,7vw,72px);line-height:1.05;letter-spacing:-.035em;font-weight:700;margin:20px auto 20px;max-width:820px}
-h1 em{font-style:normal;color:var(--accent2)}
-.lead{color:var(--text2);font-size:clamp(17px,2.2vw,20px);max-width:620px;margin:0 auto 32px}
-.ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.note{color:var(--muted);font-size:13px;margin-top:16px}
-section{padding:72px 0}
-h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.03em;line-height:1.15;font-weight:700;margin-bottom:12px}
-.sub{color:var(--text2);max-width:560px;margin-bottom:40px}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(3,1fr)}
-.card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:24px}
-.card h3{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:600;letter-spacing:-.01em;margin:0 0 8px}
-.card h3 svg{flex:none;width:20px;height:20px;stroke:var(--accent2);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.card p{color:var(--text2);font-size:15px}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
-.steps{display:flex;flex-direction:column;gap:12px}
-.step{display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
-.num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on);font-weight:700;font-size:14px;display:grid;place-items:center}
-.step b{display:block;font-weight:600}
-.step span{color:var(--text2);font-size:15px}
-.compare{background:var(--card);border:1px solid var(--border);border-radius:20px;overflow:hidden}
-.row{display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:14px 20px;border-top:1px solid var(--border);font-size:15px}
-.row:first-child{border-top:0;color:var(--muted);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-.row .yes{color:var(--accent2);font-weight:600}
+.btn.btn:focus-visible{border-radius:999px}
+/* Every screen of the app sits on a panel; so does every part of this page. */
+.panel{background:var(--bg);border-radius:38px;margin:0 16px}
+section{padding:104px 0 96px}
+h1{font-weight:300;font-size:clamp(40px,5.7vw,80px);line-height:1.04;letter-spacing:-.037em}
+h1 span{display:block}
+h1 span,h2 span{color:var(--muted)}
+h2{font-weight:500;font-size:clamp(28px,3.6vw,42px);line-height:1.12;letter-spacing:-.03em;text-wrap:balance;margin-bottom:14px}
+.sub{color:var(--text2);max-width:54ch}
+.dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--glow)}
+
+.hero{padding:72px 0 80px}
+.hero .wrap{display:grid;grid-template-columns:1.5fr 1fr;gap:48px;align-items:center}
+.lead{color:var(--text2);font-size:clamp(17px,1.7vw,20px);max-width:48ch;margin:28px 0 36px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap}
+.note{color:var(--muted);font-size:14px;margin-top:20px}
+.seal{display:block;height:clamp(340px,44vw,540px);width:auto;margin:0 auto}
+.seal .light{animation:breathe 4.8s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.35}}
+
+/* A real screen of the app, in a plain bezel. */
+.phone{background:var(--base);border:1px solid var(--border2);border-radius:40px;padding:9px;box-shadow:0 30px 60px -20px rgba(0,0,0,.7);width:min(300px,100%)}
+.phone img{border-radius:31px;width:100%}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:72px;align-items:center}
+.split>.phone{justify-self:center}
+.split.top{align-items:start}
+.split.top .pair{position:sticky;top:32px}
+.pair{display:flex;justify-content:center;gap:20px}
+.pair .phone:last-child{margin-top:72px}
+.pair .phone{width:min(260px,48%)}
+
+.list{margin-top:36px;border-top:1px solid var(--border)}
+.list li{display:grid;grid-template-columns:8px 1fr;column-gap:16px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--border);list-style:none}
+.list{padding:0}
+.list .dot{transform:translateY(-2px)}
+.list b{font-weight:500;letter-spacing:-.01em}
+.list p{grid-column:2;color:var(--text2);font-size:15px}
+
+.verse q{display:block;font-family:"Libre Baskerville",Georgia,serif;font-style:italic;font-size:clamp(24px,3vw,36px);line-height:1.4;quotes:none;text-wrap:balance}
+.verse cite{display:block;color:var(--muted);font-style:normal;font-size:14px;font-weight:500;margin:18px 0 36px}
+
+.steps{margin-top:36px;padding:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:36px 1fr;padding:16px 0;border-top:1px solid var(--border);list-style:none;counter-increment:s}
+.steps li::before{content:counter(s);font-weight:300;font-size:26px;line-height:1.1;letter-spacing:-.03em;color:var(--muted);font-variant-numeric:tabular-nums}
+.steps b{display:block;font-weight:500}
+.steps span{color:var(--text2);font-size:15px}
+
+.table{margin-top:36px;background:var(--card);border-radius:26px;padding:8px 24px}
+.row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px;padding:16px 0;border-top:1px solid var(--border);font-size:16px;align-items:center}
+.row:first-child{border-top:0;color:var(--text2);font-size:14px;font-weight:500}
+.row .yes{display:flex;align-items:center;gap:10px;font-weight:500}
 .row .no{color:var(--text2)}
-.platforms{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.plat{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:8px}
-.plat b{font-size:17px}
-.plat span{color:var(--text2);font-size:14px;flex:1}
-.plat a{color:var(--accent2);font-weight:600;font-size:14px}
-.plat a:hover{text-decoration:underline}
-.verse{text-align:center;padding:96px 0}
-.verse q{display:block;font-family:"Libre Baskerville",Georgia,serif;font-style:italic;font-size:clamp(22px,3.4vw,32px);line-height:1.4;max-width:720px;margin:0 auto 16px;quotes:none}
-.verse cite{color:var(--muted);font-style:normal;font-size:14px;letter-spacing:.04em}
-.final{background:linear-gradient(180deg,var(--raised),var(--card));border:1px solid var(--border2);border-radius:28px;padding:56px 24px;text-align:center}
-.final p{color:var(--text2);margin:0 auto 28px;max-width:480px}
-footer{border-top:1px solid var(--border);padding:32px 0 48px;color:var(--muted);font-size:14px}
+.devices .row{grid-template-columns:160px 1fr 150px}
+.devices a{justify-self:end}
+.devices .row:first-child{color:inherit;font-size:16px;font-weight:400}
+.devices .row{font-size:16px}
+.devices b{font-weight:500}
+.devices span{color:var(--text2);font-size:15px}
+.devices a{font-weight:500;font-size:15px;white-space:nowrap;text-decoration:underline;text-decoration-color:var(--border2);text-underline-offset:5px}
+.devices a:hover{text-decoration-color:var(--accent)}
+.stack>*+*{margin-top:96px}
+
+.final{text-align:center}
+.final h2{font-weight:300;font-size:clamp(34px,5vw,64px);letter-spacing:-.037em}
+.final p{color:var(--text2);margin:0 auto 32px;max-width:44ch}
+footer{padding:28px 0 48px;color:var(--muted);font-size:14px}
 footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer a:hover{color:var(--text)}
-@media (max-width:860px){.grid,.platforms{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr;gap:32px}.navlinks a:not(.btn){display:none}}
-@media (max-width:560px){.grid,.platforms{grid-template-columns:1fr}.row{grid-template-columns:1.2fr .8fr .8fr;font-size:14px;padding:12px 16px}header.hero{padding:48px 0 64px}section{padding:56px 0}}
+
+@media (max-width:900px){
+  .hero .wrap,.split{grid-template-columns:1fr;gap:48px}
+  .navlinks a:not(.btn){display:none}
+  .seal{height:340px}
+  .split.top .pair{position:static}
+  .flip{order:2}
+}
+@media (max-width:600px){
+  .wrap{padding:0 20px}
+  .panel{margin:0 8px;border-radius:30px}
+  section{padding:72px 0 64px}
+  .hero{padding:48px 0 56px}
+  .ctas .btn{flex:1 1 100%}
+  .row{grid-template-columns:1.2fr .7fr 1fr;font-size:14px;gap:10px}
+  .table{padding:6px 16px}
+  .devices .row{grid-template-columns:1fr;gap:4px}
+  .devices a{justify-self:start}
+  .stack>*+*{margin-top:72px}
+  .pair .phone:last-child{margin-top:40px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.seal .light{animation:none}.btn{transition:none}}
 </style>
 </head>
 <body>
@@ -85,30 +138,73 @@ footer a:hover{color:var(--text)}
   </nav>
 </div>
 
-<header class="hero">
+<header class="hero panel">
   <div class="wrap">
-    <span class="eyebrow">νικάω · to overcome</span>
-    <h1>Easy to block.<br><em>Hard to unblock.</em></h1>
-    <p class="lead">Nikao blocks porn and every common way around a filter on your phone and computer. Turning it on takes one tap. Turning it off takes your partner.</p>
-    <div class="ctas">
-      <a class="btn btn-primary" href="https://play.google.com/apps/internaltest/4700346625863226721">Get started free</a>
-      <a class="btn btn-ghost" href="https://play.google.com/apps/internaltest/4700346625863226721">Android test version</a>
+    <div>
+      <h1>Easy to block. <span>Hard to unblock.</span></h1>
+      <p class="lead">Nikao blocks porn and every common way around a filter on your phone and computer. Turning it on takes one tap. Turning it off takes your partner.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="https://play.google.com/apps/internaltest/4700346625863226721">Get started free</a>
+        <a class="btn btn-ghost" href="https://play.google.com/apps/internaltest/4700346625863226721">Android test version</a>
+      </div>
+      <p class="note">No ads. No tracking. Your browsing history never leaves your device.</p>
     </div>
-    <p class="note">No ads. No tracking. Your browsing history never leaves your device.</p>
+    <!-- The app's emblem (assets/emblem/shield.svg in the app repo) with its one light, as on the Home screen. -->
+    <svg class="seal" viewBox="20 0 280 480" role="img" aria-label="The Nikao emblem: a shield with a sword behind it. Its green light is on.">
+      <defs>
+        <clipPath id="L"><rect x="0" y="0" width="160" height="480"/></clipPath><clipPath id="R"><rect x="160" y="0" width="160" height="480"/></clipPath>
+        <linearGradient id="face" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3A3A3D"/><stop offset=".55" stop-color="#29292B"/><stop offset="1" stop-color="#1C1C1E"/></linearGradient>
+        <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6E6E72"/><stop offset="1" stop-color="#2C2C2E"/></linearGradient>
+        <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8E8E92"/><stop offset=".5" stop-color="#ECECED"/><stop offset=".5" stop-color="#9A9A9E"/><stop offset="1" stop-color="#5E5E62"/></linearGradient>
+        <linearGradient id="grip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#232325"/><stop offset=".5" stop-color="#4A4A4D"/><stop offset="1" stop-color="#1E1E20"/></linearGradient>
+        <filter id="drop" x="-30%" y="-20%" width="160%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="13" flood-color="#000" flood-opacity=".5"/></filter>
+        <filter id="halo" x="-300%" y="-300%" width="700%" height="700%"><feGaussianBlur stdDeviation="5"/></filter>
+      </defs>
+      <path d="M160 4 L171 44 L169 392 H151 L149 44 Z" fill="url(#steel)"/>
+      <path d="M90 394 Q160 380 230 394 Q232 400 228 403 Q160 391 92 403 Q88 400 90 394 Z" fill="url(#rim)"/>
+      <rect x="152.5" y="398" width="15" height="46" rx="3" fill="url(#grip)"/>
+      <path d="M152.5 408 h15 M152.5 417 h15 M152.5 426 h15 M152.5 435 h15" stroke="#000" stroke-opacity=".45" stroke-width="1.5"/>
+      <circle cx="160" cy="456" r="12" fill="url(#rim)"/><circle cx="160" cy="456" r="5" fill="#1C1C1E"/>
+      <g filter="url(#drop)"><path d="M40 84 H280 V206 C280 298 222 352 160 380 C98 352 40 298 40 206 Z" fill="url(#face)" stroke="url(#rim)" stroke-width="3"/></g>
+      <path d="M40 84 H280 V206 C280 298 222 352 160 380 C98 352 40 298 40 206 Z" fill="#fff" opacity=".055" clip-path="url(#L)"/>
+      <path d="M40 84 H280 V206 C280 298 222 352 160 380 C98 352 40 298 40 206 Z" fill="#000" opacity=".12" clip-path="url(#R)"/>
+      <path d="M160 84 V380" stroke="#000" stroke-opacity=".4" stroke-width="1.5"/><path d="M161.5 84 V380" stroke="#fff" stroke-opacity=".06" stroke-width="1"/>
+      <text x="160" y="223.5" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="52" fill="#fff" opacity=".13">νικάω</text>
+      <text x="160" y="222" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="52" fill="#0C0C0D">νικάω</text>
+      <text x="163" y="262" text-anchor="middle" font-family="Georgia,serif" font-size="12" letter-spacing="6" fill="#868682">NIKAO</text>
+      <g class="light"><circle cx="160" cy="326" r="9" fill="#4CC38A" filter="url(#halo)"/><circle cx="160" cy="326" r="4.5" fill="#4CC38A"/></g>
+    </svg>
   </div>
 </header>
 
 <section id="features">
-  <div class="wrap">
-    <h2>It closes the gaps other blockers leave.</h2>
-    <p class="sub">A blocker only works if you can't get around it at 2 a.m. Nikao covers the ways around a filter too.</p>
-    <div class="grid">
-      <div class="card"><h3><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Searches never load</h3><p>A blocked word in a search or a link closes the page before it shows anything.</p></div>
-      <div class="card"><h3><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>SafeSearch stays on</h3><p>Google, Bing, DuckDuckGo and YouTube are locked to their safe modes. You can't turn them off.</p></div>
-      <div class="card"><h3><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="m21 17-5-5-7 7"/></svg>Pictures checked on device</h3><p>Images and videos stay blurred until an on-device AI model checks them. Explicit ones stay hidden.</p></div>
-      <div class="card"><h3><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>No VPN workarounds</h3><p>VPN apps, web proxies, Tor and private DNS are blocked, so the filter can't be routed around.</p></div>
-      <div class="card"><h3><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>Apps and shorts</h3><p>Block whole apps, or only the endless feeds: Reels, Shorts and the For You page.</p></div>
-      <div class="card"><h3><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Settings are locked</h3><p>In strict mode the screens that could switch Nikao off are closed before you can use them.</p></div>
+  <div class="wrap split top">
+    <div>
+      <h2>It closes the gaps other blockers leave.</h2>
+      <p class="sub">A blocker only works if you can't get around it at 2 a.m. Nikao covers the ways around a filter too.</p>
+      <ul class="list">
+        <li><i class="dot"></i><b>Searches never load</b><p>A blocked word in a search or a link closes the page before it shows anything.</p></li>
+        <li><i class="dot"></i><b>SafeSearch stays on</b><p>Google, Bing, DuckDuckGo and YouTube are locked to their safe modes. You can't turn them off.</p></li>
+        <li><i class="dot"></i><b>Pictures checked on device</b><p>Images and videos stay blurred until an on-device AI model checks them. Explicit ones stay hidden.</p></li>
+        <li><i class="dot"></i><b>No VPN workarounds</b><p>VPN apps, web proxies, Tor and private DNS are blocked, so the filter can't be routed around.</p></li>
+        <li><i class="dot"></i><b>Apps and shorts</b><p>Block whole apps, or only the endless feeds: Reels, Shorts and the For You page.</p></li>
+        <li><i class="dot"></i><b>Settings are locked</b><p>In strict mode the screens that could switch Nikao off are closed before you can use them.</p></li>
+      </ul>
+    </div>
+    <div class="pair">
+      <div class="phone"><img src="/shots/blocks.webp" width="720" height="1516" alt="The Blocks screen of the Nikao app: 5 of 5 blocks are on. Adult content, VPNs and proxies, suggestive media, SafeSearch and the install guard are always on."></div>
+      <div class="phone"><img src="/shots/protection.webp" width="720" height="1516" loading="lazy" alt="The Protection screen of the Nikao app: 5 of 5 protection layers are on, and strict mode is on."></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel verse">
+  <div class="wrap split">
+    <div class="phone flip"><img src="/shots/blocked.webp" width="720" height="1516" loading="lazy" alt="The block screen of the Nikao app: the shield, the word Blocked, 'A search was stopped before it loaded', and a line of Scripture."></div>
+    <div>
+      <q>For whatsoever is born of God overcometh the world.</q>
+      <cite>1 John 5:4 · Nikao (νικάω) is Greek for “to overcome”</cite>
+      <p class="sub">A blocked page never shows. The shield stands in its place, with one line to say out loud.</p>
     </div>
   </div>
 </section>
@@ -117,57 +213,48 @@ footer a:hover{color:var(--text)}
   <div class="wrap split">
     <div>
       <h2>Loosening a block takes your partner.</h2>
-      <p class="sub" style="margin-bottom:0">You choose someone you trust. Making a block stricter is instant. Making one looser goes to your partner on WhatsApp. If you have no partner, you type a promise and wait 24 hours.</p>
+      <p class="sub">You choose someone you trust. Making a block stricter is instant. Making one looser goes to your partner on WhatsApp. If you have no partner, you type a promise and wait 24 hours.</p>
+      <ol class="steps">
+        <li><div><b>Pick what to overcome</b><span>Porn, social media, gambling, shopping, video, games.</span></div></li>
+        <li><div><b>Add a partner</b><span>They get a code on WhatsApp. Giving it to you is how they say yes.</span></div></li>
+        <li><div><b>Turn on protection</b><span>One tap per device. Then it's locked.</span></div></li>
+      </ol>
     </div>
-    <div class="steps">
-      <div class="step"><div class="num">1</div><div><b>Pick what to overcome</b><span>Porn, social media, gambling, shopping, video, games.</span></div></div>
-      <div class="step"><div class="num">2</div><div><b>Add a partner</b><span>They get a code on WhatsApp. Giving it to you is how they say yes.</span></div></div>
-      <div class="step"><div class="num">3</div><div><b>Turn on protection</b><span>One tap per device. Then it's locked.</span></div></div>
+    <div class="phone"><img src="/shots/lock.webp" width="720" height="1516" loading="lazy" alt="The Lock screen of the Nikao app: to loosen a block, you need 24 hours. A partner is not set."></div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="wrap stack">
+    <div>
+      <h2>Easy one way. <span>Hard the other.</span></h2>
+      <p class="sub">Every change is sorted before it's saved.</p>
+      <div class="table">
+        <div class="row"><span>Change</span><span>Stricter</span><span>Looser</span></div>
+        <div class="row"><span>Block a site, word or app</span><span class="yes"><i class="dot"></i>Instant</span><span class="no">Partner approves</span></div>
+        <div class="row"><span>Turn on strict mode</span><span class="yes"><i class="dot"></i>Instant</span><span class="no">Partner approves</span></div>
+        <div class="row"><span>Ask for an exception</span><span class="no">—</span><span class="no">Partner or 24 h wait</span></div>
+        <div class="row"><span>Uninstall</span><span class="no">—</span><span class="no">Locked until released</span></div>
+      </div>
+    </div>
+    <div id="devices">
+      <h2>One account. Every device.</h2>
+      <p class="sub">Your blocks and your lock are kept on the server, so no single device can undo them.</p>
+      <div class="table devices">
+        <div class="row"><b>Android</b><span>Blocks sites, apps, shorts and settings screens on the phone.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Join the test</a></div>
+        <div class="row"><b>iPhone</b><span>Screen Time shield and a filtered DNS profile.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Set up in the app</a></div>
+        <div class="row"><b>Mac and PC</b><span>A system service and a browser extension for Chrome, Edge, Brave and Firefox.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Set up in the app</a></div>
+        <div class="row"><b>Router</b><span>Filtered DNS for every device on your Wi-Fi.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Set up in the app</a></div>
+      </div>
     </div>
   </div>
 </section>
 
-<section>
+<section class="final">
   <div class="wrap">
-    <h2>Easy one way. Hard the other.</h2>
-    <p class="sub">Every change is sorted before it's saved.</p>
-    <div class="compare">
-      <div class="row"><span>Change</span><span>Stricter</span><span>Looser</span></div>
-      <div class="row"><span>Block a site, word or app</span><span class="yes">Instant</span><span class="no">Partner approves</span></div>
-      <div class="row"><span>Turn on strict mode</span><span class="yes">Instant</span><span class="no">Partner approves</span></div>
-      <div class="row"><span>Ask for an exception</span><span class="yes">—</span><span class="no">Partner or 24 h wait</span></div>
-      <div class="row"><span>Uninstall</span><span class="yes">—</span><span class="no">Locked until released</span></div>
-    </div>
-  </div>
-</section>
-
-<section id="devices">
-  <div class="wrap">
-    <h2>One account. Every device.</h2>
-    <p class="sub">Your blocks and your lock are kept on the server, so no single device can undo them.</p>
-    <div class="platforms">
-      <div class="plat"><b>Android</b><span>Blocks sites, apps, shorts and settings screens on the phone.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Join the test →</a></div>
-      <div class="plat"><b>iPhone</b><span>Screen Time shield and a filtered DNS profile.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Set up in the app →</a></div>
-      <div class="plat"><b>Mac and PC</b><span>A system service and a browser extension for Chrome, Edge, Brave and Firefox.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Set up in the app →</a></div>
-      <div class="plat"><b>Router</b><span>Filtered DNS for every device on your Wi-Fi.</span><a href="https://play.google.com/apps/internaltest/4700346625863226721">Set up in the app →</a></div>
-    </div>
-  </div>
-</section>
-
-<div class="verse">
-  <div class="wrap">
-    <q>For whatsoever is born of God overcometh the world.</q>
-    <cite>1 JOHN 5:4</cite>
-  </div>
-</div>
-
-<section style="padding-top:0">
-  <div class="wrap">
-    <div class="final">
-      <h2>Make the trap hard to reach.</h2>
-      <p>Set it up once, while you're strong. Nikao keeps it that way when you're not.</p>
-      <a class="btn btn-primary" href="https://play.google.com/apps/internaltest/4700346625863226721">Get started free</a>
-    </div>
+    <h2>Make the trap hard to reach.</h2>
+    <p>Set it up once, while you're strong. Nikao keeps it that way when you're not.</p>
+    <a class="btn btn-primary" href="https://play.google.com/apps/internaltest/4700346625863226721">Get started free</a>
   </div>
 </section>
 

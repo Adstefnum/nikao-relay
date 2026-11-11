@@ -1,6 +1,13 @@
 {
   "crons": [
-    { "path": "/api/account/digest", "schedule": "0 18 * * 0" },
-    { "path": "/api/account/digest?check=heartbeats", "schedule": "0 9 * * *" }
-  ]
+    {
+      "path": "/api/account/digest",
+      "schedule": "0 18 * * 0"
+    },
+    {
+      "path": "/api/account/digest?check=heartbeats",
+      "schedule": "0 9 * * *"
+    }
+  ],
+  "framework": "nextjs"
 }

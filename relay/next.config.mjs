@@ -9,9 +9,6 @@ export default {
   outputFileTracingRoot: repo,
   turbopack: { root: repo },
   experimental: { externalDir: true },
-  async redirects() {
-    return [{ source: '/privacy.html', destination: '/privacy', permanent: true }]; // old links
-  },
   async rewrites() {
     return {
       beforeFiles: [

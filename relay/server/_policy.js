@@ -20,7 +20,8 @@ export function safeListUrl(url) {
   }
 }
 
-async function listDomains(urls) {
+// The domains of each subscribed list, fetched again after LIST_TTL. A failed fetch keeps the same array.
+async function listArrays(urls) {
   const out = [];
   for (const url of (urls ?? []).filter(safeListUrl)) {
     let l = lists.get(url);
@@ -33,19 +34,27 @@ async function listDomains(urls) {
       }
       lists.set(url, l);
     }
-    out.push(...l.domains);
+    out.push(l.domains);
   }
   return out;
 }
 
+// Every POLICY_TTL the inputs are read again, but compile() (the costly part) runs only when one changed.
 export async function compiledFor(id, host) {
   const hit = compiled.get(id);
   if (hit && Date.now() - hit.at < POLICY_TTL) return hit.c;
-  const a = JSON.parse((await kv('GET', `acct:${id}`)) ?? 'null');
+  const raw = await kv('GET', `acct:${id}`);
+  const a = JSON.parse(raw ?? 'null');
   if (!a) return null;
   const policy = settle(a.policy);
-  await syncGlobal().catch(() => {}); // admin's global allows and blocks
-  const c = compile(policy, { listDomains: await listDomains(listUrls(policy)), alwaysAllow: host ? [host] : [] });
-  compiled.set(id, { at: Date.now(), c });
+  const g = await syncGlobal().then((cat) => JSON.stringify(cat.GLOBAL)).catch(() => ''); // admin's global allows and blocks
+  const arrays = await listArrays(listUrls(policy));
+  const key = `${raw}\n${g}\n${host ?? ''}`;
+  if (hit && hit.key === key && hit.arrays.length === arrays.length && hit.arrays.every((d, i) => d === arrays[i])) {
+    hit.at = Date.now();
+    return hit.c;
+  }
+  const c = compile(policy, { listDomains: arrays.flat(), alwaysAllow: host ? [host] : [] });
+  compiled.set(id, { at: Date.now(), key, arrays, c });
   return c;
 }

@@ -430,7 +430,15 @@ test('admin: only with the password; exception request → admin → partner cod
   const { compiledFor } = await import('./server/_policy.js');
   const { matchDomain } = await import('../shared/engine.js');
   assert.equal(matchDomain(await compiledFor(me.id), 'blockme.example').name, 'Nikao list');
+  // Past the cache time with nothing changed: the same compiled policy (no new compile). A change: a new one.
+  const c1 = await compiledFor(me.id);
+  const now = Date.now;
+  Date.now = () => now() + 31_000;
+  assert.equal(await compiledFor(me.id), c1);
   await call('./server/account/_admin.js', { ...asAdmin, op: 'global', global: {} });
+  Date.now = () => now() + 62_000;
+  assert.notEqual(await compiledFor(me.id), c1);
+  Date.now = now;
   // 5 tries in 15 minutes from one address: then even the right password waits.
   const from = { 'x-forwarded-for': '9.9.9.9' };
   for (let i = 0; i < 5; i++) await call(A, { op: 'login', password: 'guess-number-' + i }, from);

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { CATEGORIES, domainIn, kwKey } from '../../../shared/engine.js';
 import { account, limited, kv, route } from '../_lib.js';
-import { cleanApp, cleanDomain, cleanGlobal, cleanKeyword, dropGlobalCache, getGlobal, GLOBAL_KEY, isAdmin } from '../_global.js';
+import { adminView, cleanApp, cleanDomain, cleanKeyword, getGlobal, isAdmin, saveGlobal } from '../_global.js';
 
 // Block suggestions: sites, words and apps users add to their own blocks, shared
 // without a name so the admin can make them global blocks for everyone.
@@ -71,12 +71,7 @@ export default route(async ({ id, key, admin, op = 'suggest', items, item }) => 
     if (!value) return [400, { error: 'Unknown item.' }];
     const it = `${type}:${value}`;
     let global;
-    if (op === 'promote') {
-      const g = await getGlobal();
-      global = cleanGlobal({ ...g, [LIST[type]]: [...g[LIST[type]], value] });
-      await kv('SET', GLOBAL_KEY, JSON.stringify(global));
-      dropGlobalCache();
-    }
+    if (op === 'promote') global = adminView(await saveGlobal({ [LIST[type]]: [value] }));
     await kv('ZREM', 'sugg:top', it);
     await kv('SADD', 'sugg:hidden', it);
     await kv('DEL', `sugg:who:${it}`);

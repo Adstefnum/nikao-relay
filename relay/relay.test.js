@@ -421,8 +421,14 @@ test('admin: only with the password; exception request → admin → partner cod
   assert.equal((await call('./server/account/_exception.js', { id: other.id, key: other.key, op: 'apply', reqId: request.id, code }))[0], 404);
 
   // Global lists: cleaned, saved, served in the catalog and used by the DNS filter.
+  // The admin sees blocks only as counts, and can add blocks but never remove one.
   const [, g] = await call('./server/account/_admin.js', { ...asAdmin, op: 'global', global: { allow: ['ok.example.com', 'bad input'], allowKeywords: [], block: ['blockme.example'], blockKeywords: ['xyzword'] } });
-  assert.deepEqual(g.global, { allow: ['ok.example.com'], allowKeywords: [], block: ['blockme.example'], blockKeywords: ['xyzword'], blockApps: [] });
+  assert.deepEqual(g.global, { allow: ['ok.example.com'], allowKeywords: [], blocks: { block: 1, blockKeywords: 1, blockApps: 0 } });
+  const [, g2] = await call('./server/account/_admin.js', { ...asAdmin, op: 'global', global: { block: [], blockKeywords: [] } });
+  assert.deepEqual(g2.global.blocks, { block: 1, blockKeywords: 1, blockApps: 0 }, 'an empty list removes nothing');
+  assert.deepEqual(g2.global.allow, ['ok.example.com'], 'a missing allow list stays as it was');
+  const [, listed] = await call('./server/account/_admin.js', { ...asAdmin, op: 'list' });
+  assert.ok(!JSON.stringify(listed).includes('blockme.example') && !JSON.stringify(listed).includes('xyzword'), 'blocks are never shown to the admin');
   const { default: catalog } = await import('./server/catalog.js');
   let out;
   await catalog({}, { setHeader() {}, status: (s) => ({ json: (j) => (out = [s, j]) }) });
@@ -435,7 +441,7 @@ test('admin: only with the password; exception request → admin → partner cod
   const now = Date.now;
   Date.now = () => now() + 31_000;
   assert.equal(await compiledFor(me.id), c1);
-  await call('./server/account/_admin.js', { ...asAdmin, op: 'global', global: {} });
+  await call('./server/account/_admin.js', { ...asAdmin, op: 'global', global: { allow: [] } });
   Date.now = () => now() + 62_000;
   assert.notEqual(await compiledFor(me.id), c1);
   Date.now = now;
@@ -647,9 +653,11 @@ test('block suggestions: distinct accounts, no ids stored, built-ins skipped, ra
 
   // Promote → global block lists (served in the catalog); dismiss → hidden, never counted again.
   const [, p1] = await call(S, { ...asBoss, op: 'promote', item: 'site:trapsite.example' });
-  assert.ok(p1.global.block.includes('trapsite.example'));
-  const [, p2] = await call(S, { ...asBoss, op: 'promote', item: 'app:com.trap.app' });
-  assert.deepEqual(p2.global.blockApps, ['com.trap.app']);
+  const { getGlobal } = await import('./server/_global.js');
+  assert.ok(p1.global.blocks.block >= 1 && !JSON.stringify(p1).includes('trapsite.example'), 'promote answers with counts only');
+  assert.ok((await getGlobal()).block.includes('trapsite.example'));
+  await call(S, { ...asBoss, op: 'promote', item: 'app:com.trap.app' });
+  assert.ok((await getGlobal()).blockApps.includes('com.trap.app'));
   const { compiledFor } = await import('./server/_policy.js');
   const { matchApp, matchDomain } = await import('../shared/engine.js');
   const c = await compiledFor(users[0].id);

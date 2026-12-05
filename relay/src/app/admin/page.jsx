@@ -138,7 +138,7 @@ function Overview({ api, go, onRequests }) {
         <Tile to="users" n={users?.filter((u) => u.hasPartner).length} l="With a partner" />
         <Tile to="users" n={users?.filter((u) => u.seen > Date.now() - 86_400_000).length} l="Phones seen today" />
         <Tile to="suggestions" n={sugg?.length} l="Block suggestions" />
-        <Tile to="global" n={g && g.block.length + g.blockKeywords.length + g.blockApps.length} l="Global blocks" />
+        <Tile to="global" n={g && g.blocks.block + g.blocks.blockKeywords + g.blocks.blockApps} l="Global blocks" />
         <Tile to="global" n={g && g.allow.length + g.allowKeywords.length} l="Global allows" />
       </div>
     </>
@@ -333,40 +333,48 @@ function Suggestions({ api }) {
 const LISTS = [['block', 'Blocked sites', 'One site or pattern a line: example.com or *.x.com/*nsfw*'], ['blockKeywords', 'Blocked words', 'Blocked in addresses, searches and typed text'], ['blockApps', 'Blocked apps', 'App ids: com.example.app'],
   ['allow', 'Allowed sites', 'False positives. Allowed over every filter'], ['allowKeywords', 'Allowed words', 'The word is dropped from every filter']];
 const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
+// The relay never sends the blocks back: their boxes only add, and empty themselves once saved.
+const isBlock = (k) => k.startsWith('block');
 function GlobalLists({ api }) {
   const [d, error] = useLoad(() => api('admin', { op: 'list' }), [api]);
+  const [g, setG] = useState(null); // allows in full, blocks as counts
   const [text, setText] = useState(null);
-  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  const show = (g) => setText(Object.fromEntries(LISTS.map(([k]) => [k, g[k].join('\n')])));
-  useEffect(() => { if (d) show(d.global); }, [d]);
-  const save = async () => {
-    setBusy(true);
-    setMsg(null);
+  useEffect(() => {
+    if (!d) return;
+    setG(d.global);
+    setText(Object.fromEntries(LISTS.map(([k]) => [k, isBlock(k) ? '' : d.global[k].join('\n')])));
+  }, [d]);
+  // Saves one box when you leave it.
+  const save = async (k) => {
+    const value = lines(text[k]);
+    if (isBlock(k) ? !value.length : value.join('\n') === g[k].join('\n')) return;
+    setMsg({ text: 'Saving…' });
     try {
-      // The relay cleans the lists: show what it kept.
-      show((await api('admin', { op: 'global', global: Object.fromEntries(LISTS.map(([k]) => [k, lines(text[k])])) })).global);
-      setMsg({ ok: true, text: 'Saved. Devices get it with their next catalog download, within a few hours.' });
+      const next = (await api('admin', { op: 'global', global: { [k]: value } })).global; // cleaned by the relay
+      const added = isBlock(k) && next.blocks[k] - g.blocks[k];
+      setG(next);
+      setText((t) => ({ ...t, [k]: isBlock(k) ? '' : next[k].join('\n') }));
+      setMsg({ ok: true, text: `${isBlock(k) ? (added ? `Added ${added}.` : 'Nothing new: already there or not valid.') : 'Saved.'} Devices get it within about 10 minutes.` });
     } catch (e) { setMsg({ text: e.message }); }
-    setBusy(false);
   };
   return (
     <>
-      <Head title="Global lists" lead="Extra blocks and allows for every device, on top of the built-in lists." />
+      <Head title="Global lists" lead="Extra blocks and allows for every device, on top of the built-in lists. Each box saves when you leave it." />
       <Wait data={text} error={error} />
       {text && (
         <>
+          {msg && <div className={`msg ${msg.ok ? 'ok' : ''}`} role="status">{msg.text}</div>}
           {LISTS.map(([k, title, hint]) => (
             <div key={k}>
-              <h2>{title} · {lines(text[k]).length}</h2>
+              <h2>{title} · {isBlock(k) ? g.blocks[k] : lines(text[k]).length}</h2>
               <div className="stack">
-                <textarea value={text[k]} onChange={(e) => setText({ ...text, [k]: e.target.value })} spellCheck={false} aria-label={title} />
-                <span className="muted small">{hint}</span>
+                <textarea value={text[k]} onChange={(e) => setText({ ...text, [k]: e.target.value })} onBlur={() => save(k)} spellCheck={false} aria-label={title}
+                  placeholder={isBlock(k) ? 'Add new ones, one a line' : undefined} />
+                <span className="muted small">{hint}{isBlock(k) && '. Hidden once saved: you can add, never see or remove.'}</span>
               </div>
             </div>
           ))}
-          <div className="row" style={{ margin: '20px 0 12px' }}><button className="btn" disabled={busy} onClick={save}>Save global lists</button></div>
-          {msg && <div className={`msg ${msg.ok ? 'ok' : ''}`} role="status">{msg.text}</div>}
         </>
       )}
     </>

@@ -48,6 +48,20 @@ export async function getGlobal() {
   return cleanGlobal(JSON.parse((await kv('GET', GLOBAL_KEY)) ?? 'null') ?? {});
 }
 
+// Blocks are write-only for the admin: added, never shown or removed, so a weak moment can't find one and take it back.
+const BLOCKS = ['block', 'blockKeywords', 'blockApps'];
+/** What the admin page sees: the allows in full, the blocks only as counts. */
+export const adminView = (g) => ({ allow: g.allow, allowKeywords: g.allowKeywords, blocks: Object.fromEntries(BLOCKS.map((k) => [k, g[k].length])) });
+/** Saves the admin's changes: a given allow list replaces the old one; block entries are only added. */
+export async function saveGlobal(input = {}) {
+  const g = await getGlobal();
+  const add = (k) => [...g[k], ...(Array.isArray(input[k]) ? input[k] : [])];
+  const next = cleanGlobal({ allow: input.allow ?? g.allow, allowKeywords: input.allowKeywords ?? g.allowKeywords, ...Object.fromEntries(BLOCKS.map((k) => [k, add(k)])) });
+  await kv('SET', GLOBAL_KEY, JSON.stringify(next));
+  dropGlobalCache();
+  return next;
+}
+
 let cached = { at: 0, g: null };
 /** Loads the global lists into this instance's engine (cached 60 s). */
 export async function syncGlobal() {

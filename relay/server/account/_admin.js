@@ -1,6 +1,6 @@
 import { clientIp, limited, openwa, readList, kv, route, sendWhatsApp, validPhone } from '../_lib.js';
 import { accounts } from '../_db.js';
-import { adminToken, cleanGlobal, dropGlobalCache, getGlobal, GLOBAL_KEY, isAdmin } from '../_global.js';
+import { adminToken, adminView, getGlobal, isAdmin, saveGlobal } from '../_global.js';
 import { loadReq, saveReq, sendCode, view } from './_exception.js';
 
 // Admin panel API (Nikao's own admin only, checked on every call):
@@ -10,7 +10,8 @@ import { loadReq, saveReq, sendCode, view } from './_exception.js';
 // decide → { reqId, approve, note }: a request now goes straight to the partner (or
 //          waits 24 h when self-approved); the admin may still say no before it applies.
 //          Old 'pending-admin' requests: approve sends the partner a WhatsApp code.
-// global → { global: { allow, allowKeywords, block, blockKeywords } } replaces the global lists
+// global → { global: { allow?, allowKeywords?, block?, blockKeywords?, blockApps? } }: a given allow list replaces
+//          the old one; block entries are only added. Blocks come back as counts, never as entries.
 // users  → every account, newest first: email, partner, blocks, last check-in (never names or sites)
 // whatsapp → the state of the OpenWA session that sends Nikao's messages, with the QR to scan when it waits for one
 // whatsapp-start | whatsapp-restart → start the session (restart stops it first, for a session that hangs)
@@ -30,7 +31,7 @@ export default route(async ({ admin, password, op = 'list', reqId, approve, note
       const u = JSON.parse((await kv('GET', `acct:${acct}`)) ?? 'null');
       return { name: '', email: u?.email ?? '', hasPartner: !!u?.partner };
     };
-    return [200, { requests: await Promise.all(reqs.map(async (r) => ({ ...view(r), user: await who(r.acct) }))), global: await getGlobal(), selfLog: await readList('selflog:all', 50) }];
+    return [200, { requests: await Promise.all(reqs.map(async (r) => ({ ...view(r), user: await who(r.acct) }))), global: adminView(await getGlobal()), selfLog: await readList('selflog:all', 50) }];
   }
 
   if (op === 'decide') {
@@ -54,12 +55,7 @@ export default route(async ({ admin, password, op = 'list', reqId, approve, note
     return [200, { request: view(decided), partner }];
   }
 
-  if (op === 'global') {
-    const g = cleanGlobal(global ?? {});
-    await kv('SET', GLOBAL_KEY, JSON.stringify(g));
-    dropGlobalCache();
-    return [200, { global: g }];
-  }
+  if (op === 'global') return [200, { global: adminView(await saveGlobal(global ?? {})) }];
   if (op === 'users') {
     // What the admin manages, never what a user browses: no sites, words or names.
     const docs = await (await accounts()).find({}, { projection: { email: 1, created: 1, partner: 1, partners: 1, watching: 1, 'policy.blocks.id': 1, 'policy.strict': 1, 'policy.categories': 1, 'settings.goals': 1 } }).sort({ created: -1 }).limit(2000).toArray();

@@ -11,22 +11,38 @@ export async function limited(key, max, windowSec) {
   return n > max;
 }
 
-export async function sendWhatsApp(phone, text) {
-  const { OPENWA_BASE_URL, OPENWA_SESSION, OPENWA_API_KEY } = process.env;
+// OPENWA_SESSION is the session's name (default "nikao") or its UUID. A name is looked up once and the
+// session made if the OpenWA server has none yet, so only OPENWA_BASE_URL and OPENWA_API_KEY need setting.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let sessionId = null;
+async function waFetch(path, init = {}) {
+  const { OPENWA_BASE_URL, OPENWA_API_KEY } = process.env;
   if (!OPENWA_BASE_URL) throw Object.assign(new Error('openwa not configured'), { status: 503 });
-  const res = await fetch(`${OPENWA_BASE_URL}/api/sessions/${OPENWA_SESSION}/messages/send-text`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-API-Key': OPENWA_API_KEY },
-    body: JSON.stringify({ chatId: `${phone.replace(/\D/g, '')}@c.us`, text }),
-  });
+  return fetch(`${OPENWA_BASE_URL}/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', 'X-API-Key': OPENWA_API_KEY }, signal: AbortSignal.timeout(init.method === 'POST' ? 90_000 : 8000) });
+}
+async function session() {
+  const name = process.env.OPENWA_SESSION || 'nikao';
+  if (UUID.test(name)) return name;
+  if (sessionId) return sessionId;
+  const res = await waFetch('/sessions');
+  if (!res.ok) throw new Error(`openwa ${res.status}: ${await res.text()}`);
+  const list = await res.json();
+  const found = (Array.isArray(list) ? list : list.data ?? []).find((s) => s.name === name);
+  if (found) return (sessionId = found.id);
+  const made = await waFetch('/sessions', { method: 'POST', body: JSON.stringify({ name }) });
+  if (!made.ok) throw new Error(`openwa ${made.status}: ${await made.text()}`);
+  return (sessionId = (await made.json()).id);
+}
+
+export async function sendWhatsApp(phone, text) {
+  const res = await waFetch(`/sessions/${await session()}/messages/send-text`, { method: 'POST', body: JSON.stringify({ chatId: `${phone.replace(/\D/g, '')}@c.us`, text }) });
   if (!res.ok) throw new Error(`openwa ${res.status}: ${await res.text()}`);
 }
 
 /** The OpenWA session that sends Nikao's messages: its state ('' ), its QR ('/qr'), start and stop. */
 export async function openwa(path = '', method = 'GET') {
-  const { OPENWA_BASE_URL, OPENWA_SESSION, OPENWA_API_KEY } = process.env;
-  if (!OPENWA_BASE_URL) throw Object.assign(new Error('openwa not configured'), { status: 503 });
-  const res = await fetch(`${OPENWA_BASE_URL}/api/sessions/${OPENWA_SESSION}${path}`, { method, headers: { 'X-API-Key': OPENWA_API_KEY }, signal: AbortSignal.timeout(8000) });
+  const res = await waFetch(`/sessions/${await session()}${path}`, { method });
+  if (res.status === 404) sessionId = null; // deleted on the OpenWA side: look it up (or make it) again next time
   return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
 }
 

@@ -175,7 +175,7 @@ function WhatsApp({ api }) {
         <div className="card">
           <div className="row"><Dot tone={tone} /><span className="strong grow">{label}</span>{w.phone && <span className="muted">{w.phone}</span>}</div>
           {w.error && <div className="msg">{w.error}</div>}
-          {w.configured === false && <p className="muted">Set OPENWA_BASE_URL, OPENWA_SESSION and OPENWA_API_KEY on the relay.</p>}
+          {w.configured === false && <p className="muted">Set OPENWA_BASE_URL and OPENWA_API_KEY on the relay (OPENWA_SESSION is optional: the session name, default "nikao").</p>}
           {w.reachable === false && <p className="muted">The relay cannot reach the OpenWA server. Check that it runs and that OPENWA_BASE_URL is an address the relay can reach.</p>}
           {/* Only an image that the OpenWA server made: never a link from elsewhere. */}
           {w.qr?.startsWith('data:image/') && (

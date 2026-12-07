@@ -7,6 +7,8 @@ import { Readable } from 'node:stream';
 process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/nikao_test'; // a local mongod; the database is dropped first
 process.env.OPENWA_BASE_URL = 'http://wa';
 process.env.OPENWA_WEBHOOK_SECRET = 'shh';
+process.env.OPENWA_SESSION = 'nikao';
+const waSessions = []; // OpenWA sessions the relay made
 process.env.GOOGLE_CLIENT_IDS = 'web.apps.googleusercontent.com';
 process.env.NIKAO_SECRET = 'test-secret';
 const sent = [];
@@ -23,6 +25,9 @@ globalThis.fetch = async (url, { body } = {}) => {
   if (url.startsWith('https://oauth2.googleapis.com/')) return tokeninfo(url);
   if (url.startsWith('https://exp.host/')) return pushes.push(...JSON.parse(body)), { ok: true, json: async () => ({ data: [] }) };
   if (url.startsWith('https://qstash.upstash.io/')) return repeats.push({ url, body: JSON.parse(body) }), { ok: true };
+  // OpenWA: no session yet; the relay makes "nikao" once, then sends through its id.
+  if (url === 'http://wa/api/sessions') return body ? (waSessions.push(JSON.parse(body)), { ok: true, json: async () => ({ id: 'id-nikao' }) }) : { ok: true, json: async () => ({ data: waSessions.map((s) => ({ ...s, id: 'id-nikao' })) }) };
+  if (!url.startsWith('http://wa/api/sessions/id-nikao/')) throw new Error(`unexpected fetch ${url}`);
   return sent.push(JSON.parse(body)), { ok: true };
 };
 
@@ -675,4 +680,8 @@ test('block suggestions: distinct accounts, no ids stored, built-ins skipped, ra
 
   await call('./server/account/_admin.js', { ...asBoss, op: 'global', global: {} });
   delete process.env.ADMIN_PASSWORD;
+});
+
+test('OpenWA session by name: made once on the first send, then reused', async () => {
+  assert.deepEqual(waSessions, [{ name: 'nikao' }]);
 });

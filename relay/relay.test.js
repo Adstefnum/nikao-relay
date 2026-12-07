@@ -313,6 +313,10 @@ test('daily tries: 2 → no message, 3rd → one, 4th within 3 h → none, next 
     assert.equal(toPartner().length, n0 + 3, '3rd try of the new day');
     // A day that can't be today anywhere is not counted (stale or forged).
     assert.equal((await call('./server/account/_event.js', { ...acct, rule: 'x', day: '2020-01-01', at: now }))[1].today, 0);
+    // "Clean for": the newest try from any device; an older try sent late (iPhone queue) doesn't move it back.
+    const newest = now;
+    await call('./server/account/_event.js', { ...acct, rule: 'Screen Time', day: day(), at: newest - 3_600_000 });
+    assert.equal((await call('./server/account/_event.js', { ...acct, last: true }))[1].lastTry, newest);
   } finally {
     Date.now = realNow;
   }

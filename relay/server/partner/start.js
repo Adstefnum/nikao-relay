@@ -25,7 +25,7 @@ export default route(async ({ userName, partnerName, partnerPhone }, req) => {
     partnerPhone,
     `Hi${partner ? ` ${partner}` : ''}, ${user === 'Your friend' ? 'someone you know (they should have told you first)' : user} wants you as their accountability partner on Nikao.\n\n` +
       `If you agree, give them this code: ${code}\n\n` +
-      `When they're struggling, they tap a tag and you get a message here asking you to call them. ` +
+      `When they're struggling, you get a message here asking you to call them. ` +
       `Save this number so you don't miss it. Reply STOP at any time to stop all Nikao messages.`,
   );
   return [200, { nonce }];

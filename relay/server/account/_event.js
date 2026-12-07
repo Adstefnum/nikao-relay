@@ -119,11 +119,13 @@ async function callee(a) {
   return p ? { name: 'your partner', phone: p.phone } : null;
 }
 
-export default route(async ({ id, key, rule, day, at, tamper: t, beat: hb }, req) => {
+export default route(async ({ id, key, rule, day, at, tamper: t, beat: hb, last }, req) => {
   const a = await account(id, key);
   if (!a) return [401, { error: 'Unknown account. Link this device again.' }];
   if (t) return tamper(id, a, t);
   if (hb) return beat(id, a);
+  // "Clean for" on every device: the newest try from any device (the lowest clean time), never one device's own.
+  if (last) return [200, { lastTry: Number(await kv('GET', `lasttry:${id}`)) || 0 }];
   const name = typeof rule === 'string' && rule.trim() ? rule.trim().slice(0, 40) : 'Blocked';
   const k = `tries:${id}:${weekOf()}`;
   await kv('HINCRBY', k, name, 1);
@@ -133,7 +135,9 @@ export default route(async ({ id, key, rule, day, at, tamper: t, beat: hb }, req
   // Older apps send no day: their tries count for the digest only.
   const now = Date.now();
   const when = Number.isFinite(at) ? Math.min(at, now) : now;
+  const lastTry = Math.max(when, Number(await kv('GET', `lasttry:${id}`)) || 0);
+  await kv('SET', `lasttry:${id}`, String(lastTry));
   const d = now - when < 86_400_000 ? validDay(day, now) : null;
   const today = d ? await daily(id, a, d, when, now, name, baseUrl(req)) : 0;
-  return [200, { ok: true, today, partner: await callee(a) }];
+  return [200, { ok: true, today, lastTry, partner: await callee(a) }];
 });

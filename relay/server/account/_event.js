@@ -6,8 +6,27 @@ import { logAlert, ringAlarm } from './_partner.js';
 // devices). Devices post one try per 60 s (shared/tries.js); the relay merges tries
 // from different devices within 60 s too. On the 3rd try of the day the partner is
 // WhatsApped at once (the moment to reach out is now, not on Sunday); later tries the
-// same day send at most one more message every 3 hours.
-export const DAILY = { alertAt: 3, collapseMs: 60_000, repeatSec: 3 * 3600 };
+// same day send at most one more message every 3 hours. The message says which rules
+// the tries hit (never the site or app), so an install or a browser isn't read as porn.
+// A try that reaches the relay late (offline queue, iPhone shield) counts, but sends nothing.
+export const DAILY = { alertAt: 3, collapseMs: 60_000, repeatSec: 3 * 3600, lateMs: 15 * 60_000 };
+
+// Rules whose name alone doesn't say what happened.
+const MEANS = {
+  'Install guard': 'installing an app',
+  'Unsupported browser': "opening a browser Nikao can't check",
+  'Browser extension': 'a browser without the Nikao extension',
+  'Strict mode': 'opening locked settings',
+  'Private browsing': 'a private tab',
+  'Image filter': 'a picture the filter hid',
+  'Screen Time': 'an app or site blocked on the iPhone',
+};
+/** "• Adult content: 2\n• Install guard (installing an app): 1", most first. */
+export const breakdown = (flat) => {
+  const rows = [];
+  for (let i = 0; i < flat.length; i += 2) rows.push([flat[i], Number(flat[i + 1])]);
+  return rows.sort((x, y) => y[1] - x[1]).map(([r, c]) => `• ${r}${MEANS[r] ? ` (${MEANS[r]})` : ''}: ${c}`).join('\n');
+};
 
 /** Monday of this week (UTC), the key the weekly counts live under. */
 export const weekOf = (t = Date.now()) => {
@@ -101,13 +120,16 @@ async function daily(id, a, day, at, now, rule, base) {
   const n = await kv('INCR', k);
   await kv('EXPIRE', k, 3 * 86400);
   await kv('SET', `tlast:${id}`, String(at), 'EX', 3600);
+  await kv('HINCRBY', `tdayr:${id}:${day}`, rule, 1);
+  await kv('EXPIRE', `tdayr:${id}:${day}`, 3 * 86400);
   await logAlert(id, 'try', rule);
-  if (n < DAILY.alertAt) return n;
+  if (n < DAILY.alertAt || now - at > DAILY.lateMs) return n;
   const p = await partnerOf(a);
   if (!p && !a.partners?.length) return n;
   // One key per day: the first alert sets it, and it lapses after 3 hours.
   if ((await kv('SET', `talert:${id}:${day}`, String(now), 'NX', 'EX', DAILY.repeatSec)) !== 'OK') return n;
-  if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} times today. Please call them now. — Nikao`).catch(() => {});
+  const what = breakdown((await kv('HGETALL', `tdayr:${id}:${day}`)) ?? []);
+  if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} times today:\n${what}\n\nNikao never sees the site or app. Please call them and ask. — Nikao`).catch(() => {});
   await logAlert(id, 'alarm', `${n} tries today: the call alarm went off`);
   await ringAlarm(id, a, n, base);
   return n;

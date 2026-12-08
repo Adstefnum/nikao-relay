@@ -1,7 +1,9 @@
 import { account, baseUrl, limited, kv, route, sendWhatsApp } from '../_lib.js';
 import { logAlert, ringAlarm } from './_partner.js';
+import { cleanDomain } from '../_global.js';
 
-// A blocked try, reported by a device: only the rule's name, never the site. It
+// A blocked try, reported by a device: the rule's name and, from browsers, the site's host
+// (never the page or the search). It
 // feeds the partner's weekly digest and a count per account per local day (all
 // devices). Devices post one try per 60 s (shared/tries.js); the relay merges tries
 // from different devices within 60 s too. On the 3rd try of the day the partner is
@@ -21,11 +23,21 @@ const MEANS = {
   'Image filter': 'a picture the filter hid',
   'Screen Time': 'an app or site blocked on the iPhone',
 };
-/** "• Adult content: 2\n• Install guard (installing an app): 1", most first. */
-export const breakdown = (flat) => {
+/**
+ * "• Adult content: 2, on trello.com, google.com\n• Install guard (installing an app): 1", most
+ * first. `sites` = flat ["rule\tsite", n, …]: the partner sees where, so a word on a work site
+ * doesn't read like porn.
+ */
+export const breakdown = (flat, sites = []) => {
   const rows = [];
   for (let i = 0; i < flat.length; i += 2) rows.push([flat[i], Number(flat[i + 1])]);
-  return rows.sort((x, y) => y[1] - x[1]).map(([r, c]) => `• ${r}${MEANS[r] ? ` (${MEANS[r]})` : ''}: ${c}`).join('\n');
+  const where = {};
+  for (let i = 0; i < sites.length; i += 2) {
+    const [r, site] = sites[i].split('\t');
+    (where[r] ??= []).push([site, Number(sites[i + 1])]);
+  }
+  const on = (r) => (where[r] ? `, on ${where[r].sort((x, y) => y[1] - x[1]).slice(0, 3).map(([h]) => h).join(', ')}` : '');
+  return rows.sort((x, y) => y[1] - x[1]).map(([r, c]) => `• ${r}${MEANS[r] ? ` (${MEANS[r]})` : ''}: ${c}${on(r)}`).join('\n');
 };
 
 /** Monday of this week (UTC), the key the weekly counts live under. */
@@ -113,7 +125,7 @@ export function validDay(day, now = Date.now()) {
  * Counts a try for the day; on the 3rd (and every 3 hours after) the partner hears at
  * once: WhatsApp, and a loud alarm on their devices if they use the partner view.
  */
-async function daily(id, a, day, at, now, rule, base) {
+async function daily(id, a, day, at, now, rule, site, base) {
   const k = `tday:${id}:${day}`;
   const last = Number(await kv('GET', `tlast:${id}`)) || 0;
   if (Math.abs(at - last) < DAILY.collapseMs) return Number(await kv('GET', k)) || 0;
@@ -122,14 +134,18 @@ async function daily(id, a, day, at, now, rule, base) {
   await kv('SET', `tlast:${id}`, String(at), 'EX', 3600);
   await kv('HINCRBY', `tdayr:${id}:${day}`, rule, 1);
   await kv('EXPIRE', `tdayr:${id}:${day}`, 3 * 86400);
+  if (site) {
+    await kv('HINCRBY', `tdays:${id}:${day}`, `${rule}\t${site}`, 1);
+    await kv('EXPIRE', `tdays:${id}:${day}`, 3 * 86400);
+  }
   await logAlert(id, 'try', rule);
   if (n < DAILY.alertAt || now - at > DAILY.lateMs) return n;
   const p = await partnerOf(a);
   if (!p && !a.partners?.length) return n;
   // One key per day: the first alert sets it, and it lapses after 3 hours.
   if ((await kv('SET', `talert:${id}:${day}`, String(now), 'NX', 'EX', DAILY.repeatSec)) !== 'OK') return n;
-  const what = breakdown((await kv('HGETALL', `tdayr:${id}:${day}`)) ?? []);
-  if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} times today:\n${what}\n\nNikao never sees the site or app. Please call them and ask. — Nikao`).catch(() => {});
+  const what = breakdown((await kv('HGETALL', `tdayr:${id}:${day}`)) ?? [], (await kv('HGETALL', `tdays:${id}:${day}`)) ?? []);
+  if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} times today:\n${what}\n\nA word on an ordinary site can be an accident. Please call them and ask. — Nikao`).catch(() => {});
   await logAlert(id, 'alarm', `${n} tries today: the call alarm went off`);
   await ringAlarm(id, a, n, base);
   return n;
@@ -141,7 +157,7 @@ async function callee(a) {
   return p ? { name: 'your partner', phone: p.phone } : null;
 }
 
-export default route(async ({ id, key, rule, day, at, tamper: t, beat: hb, last }, req) => {
+export default route(async ({ id, key, rule, site, day, at, tamper: t, beat: hb, last }, req) => {
   const a = await account(id, key);
   if (!a) return [401, { error: 'Unknown account. Link this device again.' }];
   if (t) return tamper(id, a, t);
@@ -160,6 +176,6 @@ export default route(async ({ id, key, rule, day, at, tamper: t, beat: hb, last 
   const lastTry = Math.max(when, Number(await kv('GET', `lasttry:${id}`)) || 0);
   await kv('SET', `lasttry:${id}`, String(lastTry));
   const d = now - when < 86_400_000 ? validDay(day, now) : null;
-  const today = d ? await daily(id, a, d, when, now, name, baseUrl(req)) : 0;
+  const today = d ? await daily(id, a, d, when, now, name, cleanDomain(site), baseUrl(req)) : 0;
   return [200, { ok: true, today, lastTry, partner: await callee(a) }];
 });

@@ -297,7 +297,7 @@ test('daily tries: 2 → no message, 3rd → one, 4th within 3 h → none, next 
     assert.equal(toPartner().length, n0, '2 tries: no message');
     assert.equal((await tryAt(10)).today, 3);
     assert.equal(toPartner().length, n0 + 1, '3rd try: one message');
-    assert.equal(toPartner().at(-1).text, 'Ade has hit their Nikao blocks 3 times today:\n• Adult content: 3\n\nNikao never sees the site or app. Please call them and ask. — Nikao');
+    assert.equal(toPartner().at(-1).text, 'Ade has hit their Nikao blocks 3 times today:\n• Adult content: 3\n\nA word on an ordinary site can be an accident. Please call them and ask. — Nikao');
     assert.ok(!toPartner().at(-1).text.includes('secret'), 'no site');
     assert.equal((await tryAt(10.5)).today, 3, 'within 60 s: same try');
     assert.equal((await tryAt(60)).today, 4);
@@ -307,9 +307,10 @@ test('daily tries: 2 → no message, 3rd → one, 4th within 3 h → none, next 
     await call('./server/account/_event.js', { ...acct, rule: 'Install guard', day: day(), at: now - 20 * 60_000 });
     assert.equal(toPartner().length, n0 + 1, 'late try: no message');
     now = Date.UTC(2026, 10, 7, 9, 0) + (10 + 220) * 60_000;
-    await call('./server/account/_event.js', { ...acct, rule: 'Install guard', day: day(), at: now });
+    await call('./server/account/_event.js', { ...acct, rule: 'Adult content', site: 'https://trello.com/c/x/1-card', day: day(), at: now });
     assert.equal(toPartner().length, n0 + 2, 'after 3 h: at most one more');
-    assert.match(toPartner().at(-1).text, /6 times today:\n• Adult content: 4\n• Install guard \(installing an app\): 2/);
+    assert.match(toPartner().at(-1).text, /• Adult content: 5, on trello\.com\n/, 'the site, host only');
+    assert.match(toPartner().at(-1).text, /6 times today:\n• Adult content: 5, on trello\.com\n• Install guard \(installing an app\): 1/);
     // Next day (UTC+0 user): the count starts again.
     assert.equal((await tryAt(24 * 60)).today, 1);
     await tryAt(24 * 60 + 5);

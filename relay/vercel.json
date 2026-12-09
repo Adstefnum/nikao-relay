@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/account/digest?check=heartbeats",
-      "schedule": "0 9 * * *"
+      "schedule": "0 * * * *"
     }
   ],
   "framework": "nextjs",

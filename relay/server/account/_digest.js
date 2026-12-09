@@ -2,7 +2,7 @@ import { kv, sendWhatsApp } from '../_lib.js';
 import { partnerOf, silentDevices, weekOf } from './_event.js';
 
 // Weekly partner digest (Vercel cron, Sunday evening): counts per rule, no sites.
-// ?check=heartbeats (daily cron): alert partners of protected phones that went silent.
+// ?check=heartbeats (hourly cron): alert partners of protected phones that went silent.
 export default async (req, res) => {
   if (!process.env.CRON_SECRET || req.headers?.authorization !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).json({ error: 'cron only' });
   if (req.query?.check === 'heartbeats') return res.status(200).json({ sent: await silentDevices() });

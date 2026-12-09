@@ -1,6 +1,7 @@
 import { account, baseUrl, limited, kv, route, sendWhatsApp } from '../_lib.js';
 import { logAlert, ringAlarm } from './_partner.js';
 import { cleanDomain } from '../_global.js';
+import { UNINSTALL, useUnlock } from '../policy/unlock.js';
 
 // A blocked try, reported by a device: the rule's name and, from browsers, the site's host
 // (never the page or the search). It
@@ -86,31 +87,57 @@ async function tamper(id, a, t) {
   return [200, { ok: true }];
 }
 
-/** Device heartbeat (every few hours). A device that comes back after an alert says so. */
-async function beat(id, a) {
-  await kv('SET', `hb:${id}`, String(Date.now()));
-  await kv('SADD', 'hb', id);
-  if (await kv('GET', `hbalert:${id}`)) {
-    await kv('DEL', `hbalert:${id}`);
+// Heartbeats are kept per device: "id" for the phone, "id:device" for each computer
+// (the daemon sends its own device id), so a phone that checks in can't hide a silent computer.
+const DEVICE = /^[\w-]{8,40}$/;
+const member = (id, device) => (typeof device === 'string' && DEVICE.test(device) ? `${id}:${device}` : id);
+const noun = (m) => (m.includes(':') ? 'computer' : 'phone'); // ponytail: only computers send a device id today
+
+/** Device heartbeat (phone: every few hours; computer: hourly). A device that comes back after an alert says so. */
+async function beat(id, a, device) {
+  const m = member(id, device);
+  await kv('SET', `hb:${m}`, String(Date.now()));
+  await kv('SADD', 'hb', m);
+  if (await kv('GET', `hbalert:${m}`)) {
+    await kv('DEL', `hbalert:${m}`);
     const p = await partnerOf(a);
-    if (p) await sendWhatsApp(p.phone, `${p.user}'s phone is back in touch with Nikao. — Nikao`).catch(() => {});
+    if (p) await sendWhatsApp(p.phone, `${p.user}'s ${noun(m)} is back in touch with Nikao. — Nikao`).catch(() => {});
   }
   return [200, { ok: true }];
 }
 
-/** Daily cron: alert the partner once for each protected device that went silent. */
+/** Hourly cron: alert the partner once for each protected device that went silent. */
 export async function silentDevices(now = Date.now()) {
   let sent = 0;
-  for (const id of (await kv('SMEMBERS', 'hb')) ?? []) {
-    const last = Number(await kv('GET', `hb:${id}`));
-    if (!last || now - last < SILENT_MS || (await kv('GET', `hbalert:${id}`))) continue;
-    const a = JSON.parse((await kv('GET', `acct:${id}`)) ?? 'null');
+  for (const m of (await kv('SMEMBERS', 'hb')) ?? []) {
+    const last = Number(await kv('GET', `hb:${m}`));
+    if (!last || now - last < SILENT_MS || (await kv('GET', `hbalert:${m}`))) continue;
+    const a = JSON.parse((await kv('GET', `acct:${m.split(':')[0]}`)) ?? 'null');
     const p = a && (await partnerOf(a));
     if (!p) continue;
-    await kv('SET', `hbalert:${id}`, '1');
-    await sendWhatsApp(p.phone, `${p.user}'s phone has not checked in with Nikao for over a day. The phone may be off or offline, or Nikao may have been removed. Please check in with them. — Nikao`).then(() => sent++, () => {});
+    await kv('SET', `hbalert:${m}`, '1');
+    const d = noun(m);
+    await sendWhatsApp(p.phone, `${p.user}'s ${d} has not checked in with Nikao for over a day. The ${d} may be off or offline, or Nikao may have been removed. Please check in with them. — Nikao`).then(() => sent++, () => {});
   }
   return sent;
+}
+
+/**
+ * Uninstall from a computer with the partner's yes (unlock.js, reason UNINSTALL): the code
+ * is used up, the partner hears it went ahead, and the computer stops being watched for silence.
+ */
+async function uninstall(id, a, { nonce, code, device }) {
+  const approved = await useUnlock(id, { nonce, code });
+  if (Array.isArray(approved)) return approved;
+  if (!approved.has(UNINSTALL)) return [400, { error: 'Your partner approved a different change. Ask again to uninstall.' }];
+  const m = member(id, device);
+  await kv('SREM', 'hb', m);
+  await kv('DEL', `hb:${m}`);
+  await kv('DEL', `hbalert:${m}`);
+  await logAlert(id, 'tamper', 'Nikao was uninstalled from a computer, with your OK');
+  const p = await partnerOf(a);
+  if (p) await sendWhatsApp(p.phone, `${p.user} is uninstalling Nikao from their computer with your code. — Nikao`).catch(() => {});
+  return [200, { ok: true }];
 }
 
 /** The device's local day if it can be today somewhere on Earth (UTC-12 … UTC+14), else null. */
@@ -157,11 +184,12 @@ async function callee(a) {
   return p ? { name: 'your partner', phone: p.phone } : null;
 }
 
-export default route(async ({ id, key, rule, site, day, at, tamper: t, beat: hb, last }, req) => {
+export default route(async ({ id, key, rule, site, day, at, tamper: t, beat: hb, device, uninstall: un, last }, req) => {
   const a = await account(id, key);
   if (!a) return [401, { error: 'Unknown account. Link this device again.' }];
   if (t) return tamper(id, a, t);
-  if (hb) return beat(id, a);
+  if (hb) return beat(id, a, device);
+  if (un) return uninstall(id, a, { ...un, device });
   // "Clean for" on every device: the newest try from any device (the lowest clean time), never one device's own.
   if (last) return [200, { lastTry: Number(await kv('GET', `lasttry:${id}`)) || 0 }];
   const name = typeof rule === 'string' && rule.trim() ? rule.trim().slice(0, 40) : 'Blocked';

@@ -362,6 +362,34 @@ test('tamper: partner alerted at once, once per type per hour; silent phone aler
   assert.equal(toPartner().length, n0 + 3, 'one silent alert until it comes back');
   await call('./server/account/_event.js', { ...acct, beat: true });
   assert.match(toPartner().at(-1).text, /back in touch/);
+
+  // A computer has its own heartbeat: the phone checking in doesn't hide it.
+  const pc = { ...acct, device: 'mac-0123456789' };
+  await call('./server/account/_event.js', { ...pc, beat: true });
+  await kv('SET', `hb:${acct.id}:${pc.device}`, String(Date.now() - 25 * 3600_000));
+  await call('./server/account/_event.js', { ...acct, beat: true });
+  const n1 = toPartner().length;
+  await cron();
+  assert.equal(toPartner().length, n1 + 1);
+  assert.match(toPartner().at(-1).text, /computer has not checked in/);
+  await call('./server/account/_event.js', { ...pc, beat: true });
+  assert.match(toPartner().at(-1).text, /computer is back in touch/);
+
+  // Uninstall: needs the partner's code for exactly that; then the computer is no longer watched.
+  const E = './server/account/_event.js';
+  const ask = async (reasons) => (await call('./server/policy/unlock.js', { ...acct, reasons }))[1].nonce;
+  const other = await ask(['Remove a block']);
+  const code = () => sent.at(-1).text.match(/code: (\d{6})/)[1];
+  assert.match((await call(E, { ...pc, uninstall: { nonce: other, code: code() } }))[1].error, /different change/);
+  const un = await ask(['Uninstall Nikao from a computer']);
+  const good = code();
+  assert.equal((await call(E, { ...pc, uninstall: { nonce: un } }))[0], 400, 'no code, no approval');
+  assert.match((await call(E, { ...pc, uninstall: { nonce: un, code: '000000' } }))[1].error, /doesn't match/);
+  const [st, body] = await call(E, { ...pc, uninstall: { nonce: un, code: good } });
+  assert.equal(st, 200, JSON.stringify(body));
+  assert.match(toPartner().at(-1).text, /uninstalling Nikao from their computer with your code/);
+  assert.match((await call(E, { ...pc, uninstall: { nonce: un, code: good } }))[1].error, /expired/, 'a code works once');
+  assert.ok(!(await kv('SMEMBERS', 'hb')).includes(`${acct.id}:${pc.device}`), 'removed computer is not watched');
 });
 
 test('admin: only with the password; exception request → admin → partner code → allow entry', async () => {

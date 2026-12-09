@@ -1,6 +1,7 @@
 import { applyEdit, SELF_SENTENCE, settle } from '../../../shared/engine.js';
 import { account, linked, logSelf, kv, route, saveAccount, sendWhatsApp } from '../_lib.js';
 import { isAdmin } from '../_global.js';
+import { useUnlock } from './unlock.js';
 
 export const CHANGE_PARTNER = 'Change accountability partner';
 
@@ -20,19 +21,8 @@ export default route(async ({ id, key, policy, proof = {}, partnerToken }) => {
   // partner was shown (unlock.js stores them with the code).
   let approved = null;
   if (typeof proof.nonce === 'string' && proof.nonce) {
-    const u = JSON.parse((await kv('GET', `unlock:${proof.nonce}`)) ?? 'null');
-    if (!u || u.id !== id) {
-      const no = await kv('GET', `unlock:no:${proof.nonce}`);
-      return [400, { error: no ? 'Your partner said no to this change.' : 'That code has expired. Ask your partner again.' }];
-    }
-    // The partner tapped Approve in the partner view: no code needed.
-    if (!u.approved && !proof.code) return [400, { error: 'Your partner has not approved this yet.' }];
-    if (!u.approved && u.code !== String(proof.code)) {
-      if ((await kv('INCR', `unlock:fail:${proof.nonce}`)) >= 5) await kv('DEL', `unlock:${proof.nonce}`);
-      return [400, { error: "That code doesn't match. Ask your partner again." }];
-    }
-    await kv('DEL', `unlock:${proof.nonce}`);
-    approved = new Set(u.reasons ?? []);
+    approved = await useUnlock(id, proof);
+    if (Array.isArray(approved)) return approved;
   }
 
   // The partner is bound once; replacing or removing them is itself a loosening

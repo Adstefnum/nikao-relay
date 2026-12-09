@@ -27,7 +27,7 @@ export default function Privacy() {
       </ul>
 
       <h2>Your accountability partner</h2>
-      <p>If you add a partner, Nikao sends them WhatsApp messages: a code to confirm, a message when you loosen your blocks, a message when you ask for help, a weekly summary of blocked tries by rule, and an alert on your 3rd blocked try in a day (only the count, never the site or search). Your partner can reply STOP at any time.</p>
+      <p>If you add a partner, Nikao sends them WhatsApp messages: a code to confirm, a message when you loosen your blocks, a message when you ask for help, a weekly summary of blocked tries by rule, and an alert on every blocked try (the count and the rule, never the search). Your partner can reply STOP at any time.</p>
 
       <h2>What Nikao does not do</h2>
       <ul>

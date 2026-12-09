@@ -255,7 +255,7 @@ test('blocked tries: no sites stored, quick repeats are one try, weekly digest',
   const day = new Date().toISOString().slice(0, 10);
   let r;
   for (let i = 0; i < 6; i++) r = await call('./server/account/_event.js', { ...acct, rule: i % 2 ? 'Adult content' : 'VPNs, proxies and private DNS', what: 'secret-site.com', day });
-  assert.equal(sent.length, before, 'six hits in one minute are one try: no alert');
+  assert.equal(sent.length, before + 1, 'six hits in one minute are one try: one alert');
   assert.equal(r[1].today, 1);
   assert.deepEqual(r[1].partner, { name: 'your partner', phone: '+37064444444' });
   assert.ok(!(await dumpAll()).includes('secret-site'), 'sites never stored');
@@ -273,7 +273,7 @@ test('blocked tries: no sites stored, quick repeats are one try, weekly digest',
   assert.match(msg, /Adult content: 3/);
 });
 
-test('daily tries: 2 → no message, 3rd → one, 4th within 3 h → none, next day resets', async () => {
+test('daily tries: every try → one message, same try within 60 s → none, next day resets', async () => {
   const [, { nonce }] = await call('./server/partner/start.js', { userName: 'Ade', partnerName: 'Tolu', partnerPhone: '+37067777777' });
   const [, { token }] = await call('./server/partner/verify.js', { nonce, code: sent.at(-1).text.match(/\d{6}/)[0] });
   const [, acct] = await call('./server/account/_create.js', {}, { 'x-forwarded-for': '10.0.0.11' });
@@ -291,32 +291,27 @@ test('daily tries: 2 → no message, 3rd → one, 4th within 3 h → none, next 
   try {
     const n0 = toPartner().length;
     assert.equal((await tryAt(0)).today, 1);
+    assert.equal(toPartner().length, n0 + 1, '1st try: one message');
+    assert.equal(toPartner().at(-1).text, 'Ade has hit their Nikao blocks 1 time today:\n• Adult content: 1\n\nA word on an ordinary site can be an accident. Please call them and ask. — Nikao');
+    assert.ok(!toPartner().at(-1).text.includes('secret'), 'no site');
     const second = await tryAt(5);
     assert.equal(second.today, 2);
     assert.deepEqual(second.partner, { name: 'your partner', phone: '+37067777777' });
-    assert.equal(toPartner().length, n0, '2 tries: no message');
-    assert.equal((await tryAt(10)).today, 3);
-    assert.equal(toPartner().length, n0 + 1, '3rd try: one message');
-    assert.equal(toPartner().at(-1).text, 'Ade has hit their Nikao blocks 3 times today:\n• Adult content: 3\n\nA word on an ordinary site can be an accident. Please call them and ask. — Nikao');
-    assert.ok(!toPartner().at(-1).text.includes('secret'), 'no site');
-    assert.equal((await tryAt(10.5)).today, 3, 'within 60 s: same try');
-    assert.equal((await tryAt(60)).today, 4);
-    assert.equal(toPartner().length, n0 + 1, '4th try within 3 h: no message');
-    // A try sent late (offline queue) counts, but sends nothing even after 3 h.
-    now = Date.UTC(2026, 10, 7, 9, 0) + (10 + 200) * 60_000;
+    assert.equal(toPartner().length, n0 + 2, '2nd try: one more message');
+    assert.equal((await tryAt(5.5)).today, 2, 'within 60 s: same try');
+    assert.equal(toPartner().length, n0 + 2, 'same try: no message');
+    // A try sent late (offline queue) counts, but sends nothing.
+    now = Date.UTC(2026, 10, 7, 9, 0) + 200 * 60_000;
     await call('./server/account/_event.js', { ...acct, rule: 'Install guard', day: day(), at: now - 20 * 60_000 });
-    assert.equal(toPartner().length, n0 + 1, 'late try: no message');
-    now = Date.UTC(2026, 10, 7, 9, 0) + (10 + 220) * 60_000;
+    assert.equal(toPartner().length, n0 + 2, 'late try: no message');
+    now = Date.UTC(2026, 10, 7, 9, 0) + 220 * 60_000;
     await call('./server/account/_event.js', { ...acct, rule: 'Adult content', site: 'https://trello.com/c/x/1-card', day: day(), at: now });
-    assert.equal(toPartner().length, n0 + 2, 'after 3 h: at most one more');
-    assert.match(toPartner().at(-1).text, /• Adult content: 5, on trello\.com\n/, 'the site, host only');
-    assert.match(toPartner().at(-1).text, /6 times today:\n• Adult content: 5, on trello\.com\n• Install guard \(installing an app\): 1/);
+    assert.equal(toPartner().length, n0 + 3);
+    assert.match(toPartner().at(-1).text, /• Adult content: 3, on trello\.com\n/, 'the site, host only');
+    assert.match(toPartner().at(-1).text, /4 times today:\n• Adult content: 3, on trello\.com\n• Install guard \(installing an app\): 1/);
     // Next day (UTC+0 user): the count starts again.
     assert.equal((await tryAt(24 * 60)).today, 1);
-    await tryAt(24 * 60 + 5);
-    assert.equal(toPartner().length, n0 + 2);
-    await tryAt(24 * 60 + 10);
-    assert.equal(toPartner().length, n0 + 3, '3rd try of the new day');
+    assert.equal(toPartner().length, n0 + 4, '1st try of the new day');
     // A day that can't be today anywhere is not counted (stale or forged).
     assert.equal((await call('./server/account/_event.js', { ...acct, rule: 'x', day: '2020-01-01', at: now }))[1].today, 0);
     // "Clean for": the newest try from any device; an older try sent late (iPhone queue) doesn't move it back.
@@ -565,7 +560,7 @@ test('partner view: tries today and this week, alerts with rule names only, appr
   assert.equal(s, 200);
   const h = people[0];
   assert.deepEqual([h.name, h.phone, h.today, h.week], ['Your friend', '+37060000001', 2, 2]);
-  assert.deepEqual(h.alerts.map((x) => x.text).slice(0, 2), ['Gambling', 'Adult content']);
+  assert.deepEqual(h.alerts.filter((x) => x.kind === 'try').map((x) => x.text), ['Gambling', 'Adult content']);
   assert.ok(!JSON.stringify(h).includes('secret'), 'never a site');
   assert.deepEqual(h.pending.map((x) => x.kind).sort(), ['exception', 'unlock']);
 
@@ -600,7 +595,7 @@ test('push tokens: saved per partner device, bad ones refused', async () => {
   assert.deepEqual(await kv('SMEMBERS', `push:${p.id}`), []);
 });
 
-test('3rd-try alarm: loud push to the partner, repeats every 60 s until "I\'m calling now", at most 10', async () => {
+test('call alarm: loud push to the partner on a try, at most once per 3 h, repeats every 60 s until "I\'m calling now", at most 10', async () => {
   process.env.QSTASH_TOKEN = 'q';
   const { me, partner } = await pair('+37068000003', '10.1.0.4');
   await call(P, { ...me, op: 'invite' });
@@ -614,7 +609,7 @@ test('3rd-try alarm: loud push to the partner, repeats every 60 s until "I\'m ca
   assert.deepEqual([ring[0].to, ring[0].channelId, ring[0].priority, ring[0].sound], ['ExponentPushToken[partnerphone01]', 'alarm', 'high', 'alarm.wav']);
   assert.match(ring[0].title, /Call Your friend now/);
   assert.match(repeats.at(-1).url, /^https:\/\/qstash\.upstash\.io\/v2\/publish\/https:\/\/.+\/api\/account\/alarm$/);
-  assert.equal((await call(P, { ...partner, op: 'home', day }))[1].people[0].alarm.n, 3);
+  assert.equal((await call(P, { ...partner, op: 'home', day }))[1].people[0].alarm.n, 1, 'rang on the 1st try; the 2nd and 3rd within 3 h did not ring again');
 
   const { repeatAlarm } = await import(P);
   const tick = async (body = repeats.at(-1).body) => {

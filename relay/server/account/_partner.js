@@ -11,7 +11,7 @@ import { applyReq, loadReq, saveReq } from './_exception.js';
 // signs in with Google and is linked. Partners are a list (one for now).
 //
 // Keys: invite:<token> = { acct } (7 days, one use); push:<acct> = Expo push tokens;
-// alerts:<id> = recent alerts (rule names only); alarm:<id> = the 3rd-try alarm
+// alerts:<id> = recent alerts (rule names only); alarm:<id> = the call alarm (a try, at most once per 3 h)
 // { nonce, at, n, sent, acked? } (1 h); unlocks:<id> = open loosening requests.
 export const MAX_PARTNERS = 1;
 export const ALARM = { everySec: 60, max: 10 };
@@ -66,7 +66,7 @@ async function scheduleRepeat(base, id, nonce) {
   return res.ok;
 }
 
-/** The 3rd-try alarm: loud pushes to the partner's devices every 60 s, up to 10, until "I'm calling now". */
+/** The call alarm (a try, at most once per 3 h): loud pushes to the partner's devices every 60 s, up to 10, until "I'm calling now". */
 export async function ringAlarm(id, a, n, base) {
   if (!a.partners?.length) return;
   const nonce = randomBytes(12).toString('base64url');

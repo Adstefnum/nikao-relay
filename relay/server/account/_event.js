@@ -7,12 +7,12 @@ import { UNINSTALL, useUnlock } from '../policy/unlock.js';
 // (never the page or the search). It
 // feeds the partner's weekly digest and a count per account per local day (all
 // devices). Devices post one try per 60 s (shared/tries.js); the relay merges tries
-// from different devices within 60 s too. On the 3rd try of the day the partner is
-// WhatsApped at once (the moment to reach out is now, not on Sunday); later tries the
-// same day send at most one more message every 3 hours. The message says which rules
+// from different devices within 60 s too. On every try the partner is WhatsApped at
+// once (the moment to reach out is now, not on Sunday; one try can be the one that got
+// through). The loud call alarm rings at most once every 3 hours. The message says which rules
 // the tries hit (never the site or app), so an install or a browser isn't read as porn.
 // A try that reaches the relay late (offline queue, iPhone shield) counts, but sends nothing.
-export const DAILY = { alertAt: 3, collapseMs: 60_000, repeatSec: 3 * 3600, lateMs: 15 * 60_000 };
+export const DAILY = { alertAt: 1, collapseMs: 60_000, repeatSec: 3 * 3600, lateMs: 15 * 60_000 };
 
 // Rules whose name alone doesn't say what happened.
 const MEANS = {
@@ -158,8 +158,8 @@ export function validDay(day, now = Date.now()) {
 }
 
 /**
- * Counts a try for the day; on the 3rd (and every 3 hours after) the partner hears at
- * once: WhatsApp, and a loud alarm on their devices if they use the partner view.
+ * Counts a try for the day; on every try the partner hears at once on WhatsApp, and
+ * a loud alarm rings on their devices (partner view) at most once every 3 hours.
  */
 async function daily(id, a, day, at, now, rule, site, base) {
   const k = `tday:${id}:${day}`;
@@ -178,11 +178,11 @@ async function daily(id, a, day, at, now, rule, site, base) {
   if (n < DAILY.alertAt || now - at > DAILY.lateMs) return n;
   const p = await partnerOf(a);
   if (!p && !a.partners?.length) return n;
-  // One key per day: the first alert sets it, and it lapses after 3 hours.
-  if ((await kv('SET', `talert:${id}:${day}`, String(now), 'NX', 'EX', DAILY.repeatSec)) !== 'OK') return n;
   const what = breakdown((await kv('HGETALL', `tdayr:${id}:${day}`)) ?? [], (await kv('HGETALL', `tdays:${id}:${day}`)) ?? []);
-  if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} times today:\n${what}\n\nA word on an ordinary site can be an accident. Please call them and ask. — Nikao`).catch(() => {});
-  await logAlert(id, 'alarm', `${n} tries today: the call alarm went off`);
+  if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} ${n === 1 ? 'time' : 'times'} today:\n${what}\n\nA word on an ordinary site can be an accident. Please call them and ask. — Nikao`).catch(() => {});
+  // The alarm: one key per day; the first alarm sets it, and it lapses after 3 hours.
+  if ((await kv('SET', `talert:${id}:${day}`, String(now), 'NX', 'EX', DAILY.repeatSec)) !== 'OK') return n;
+  await logAlert(id, 'alarm', `${n} ${n === 1 ? 'try' : 'tries'} today: the call alarm went off`);
   await ringAlarm(id, a, n, base);
   return n;
 }

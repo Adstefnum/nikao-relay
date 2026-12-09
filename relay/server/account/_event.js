@@ -12,7 +12,9 @@ import { UNINSTALL, useUnlock } from '../policy/unlock.js';
 // through). The loud call alarm rings at most once every 3 hours. The message says which rules
 // the tries hit (never the site or app), so an install or a browser isn't read as porn.
 // A try that reaches the relay late (offline queue, iPhone shield) counts, but sends nothing.
-export const DAILY = { alertAt: 1, collapseMs: 60_000, repeatSec: 3 * 3600, lateMs: 15 * 60_000 };
+// maxPerHour: a hard cap on partner WhatsApps per account, on server time only. `at` comes from
+// the device, so a forged stream of tries 61 s apart would otherwise send without limit.
+export const DAILY = { alertAt: 1, collapseMs: 60_000, repeatSec: 3 * 3600, lateMs: 15 * 60_000, maxPerHour: 12 };
 
 // Rules whose name alone doesn't say what happened.
 const MEANS = {
@@ -178,6 +180,7 @@ async function daily(id, a, day, at, now, rule, site, base) {
   if (n < DAILY.alertAt || now - at > DAILY.lateMs) return n;
   const p = await partnerOf(a);
   if (!p && !a.partners?.length) return n;
+  if (await limited(`trywa:${id}`, DAILY.maxPerHour, 3600)) return n;
   const what = breakdown((await kv('HGETALL', `tdayr:${id}:${day}`)) ?? [], (await kv('HGETALL', `tdays:${id}:${day}`)) ?? []);
   if (p) await sendWhatsApp(p.phone, `${p.user} has hit their Nikao blocks ${n} ${n === 1 ? 'time' : 'times'} today:\n${what}\n\nA word on an ordinary site can be an accident. Please call them and ask. — Nikao`).catch(() => {});
   // The alarm: one key per day; the first alarm sets it, and it lapses after 3 hours.

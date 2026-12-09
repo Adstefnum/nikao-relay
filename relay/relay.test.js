@@ -312,6 +312,11 @@ test('daily tries: every try → one message, same try within 60 s → none, nex
     // Next day (UTC+0 user): the count starts again.
     assert.equal((await tryAt(24 * 60)).today, 1);
     assert.equal(toPartner().length, n0 + 4, '1st try of the new day');
+    // Forged tries (`at` 61 s apart, all sent now): counted, but at most DAILY.maxPerHour messages an hour.
+    const { DAILY } = await import('./server/account/_event.js');
+    const n1 = toPartner().length;
+    for (let i = 1; i <= DAILY.maxPerHour + 5; i++) await call('./server/account/_event.js', { ...acct, rule: 'Adult content', day: day(), at: now - (i % 2) * 61_000 });
+    assert.equal(toPartner().length, n1 + DAILY.maxPerHour - 1, 'capped per hour (the try above used one)');
     // A day that can't be today anywhere is not counted (stale or forged).
     assert.equal((await call('./server/account/_event.js', { ...acct, rule: 'x', day: '2020-01-01', at: now }))[1].today, 0);
     // "Clean for": the newest try from any device; an older try sent late (iPhone queue) doesn't move it back.

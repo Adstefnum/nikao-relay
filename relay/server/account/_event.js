@@ -91,11 +91,16 @@ async function tamper(id, a, t) {
 // (the daemon sends its own device id), so a phone that checks in can't hide a silent computer.
 const DEVICE = /^[\w-]{8,40}$/;
 const member = (id, device) => (typeof device === 'string' && DEVICE.test(device) ? `${id}:${device}` : id);
+const MAX_DEVICES = 10; // computers per account, so one account can't flood the hourly check
 const noun = (m) => (m.includes(':') ? 'computer' : 'phone'); // ponytail: only computers send a device id today
 
 /** Device heartbeat (phone: every few hours; computer: hourly). A device that comes back after an alert says so. */
 async function beat(id, a, device) {
   const m = member(id, device);
+  if (m !== id && !(await kv('SISMEMBER', `hbdev:${id}`, device))) {
+    if (((await kv('SMEMBERS', `hbdev:${id}`)) ?? []).length >= MAX_DEVICES) return [429, { error: 'Too many computers on this account.' }];
+    await kv('SADD', `hbdev:${id}`, device);
+  }
   await kv('SET', `hb:${m}`, String(Date.now()));
   await kv('SADD', 'hb', m);
   if (await kv('GET', `hbalert:${m}`)) {
@@ -106,6 +111,7 @@ async function beat(id, a, device) {
   return [200, { ok: true }];
 }
 
+// ponytail: reads every heartbeat one by one; batch the reads if the set grows past a few thousand.
 /** Hourly cron: alert the partner once for each protected device that went silent. */
 export async function silentDevices(now = Date.now()) {
   let sent = 0;
@@ -127,6 +133,8 @@ export async function silentDevices(now = Date.now()) {
  * is used up, the partner hears it went ahead, and the computer stops being watched for silence.
  */
 async function uninstall(id, a, { nonce, code, device }) {
+  // A computer's own id only: never the phone's heartbeat (member() falls back to it).
+  if (typeof device !== 'string' || !DEVICE.test(device)) return [400, { error: 'Unknown computer.' }];
   const approved = await useUnlock(id, { nonce, code });
   if (Array.isArray(approved)) return approved;
   if (!approved.has(UNINSTALL)) return [400, { error: 'Your partner approved a different change. Ask again to uninstall.' }];
@@ -134,6 +142,7 @@ async function uninstall(id, a, { nonce, code, device }) {
   await kv('SREM', 'hb', m);
   await kv('DEL', `hb:${m}`);
   await kv('DEL', `hbalert:${m}`);
+  await kv('SREM', `hbdev:${id}`, device);
   await logAlert(id, 'tamper', 'Nikao was uninstalled from a computer, with your OK');
   const p = await partnerOf(a);
   if (p) await sendWhatsApp(p.phone, `${p.user} is uninstalling Nikao from their computer with your code. — Nikao`).catch(() => {});

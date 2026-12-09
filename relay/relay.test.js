@@ -381,6 +381,8 @@ test('tamper: partner alerted at once, once per type per hour; silent phone aler
   const other = await ask(['Remove a block']);
   const code = () => sent.at(-1).text.match(/code: (\d{6})/)[1];
   assert.match((await call(E, { ...pc, uninstall: { nonce: other, code: code() } }))[1].error, /different change/);
+  assert.match((await call(E, { ...acct, uninstall: { nonce: other, code: '1' } }))[1].error, /Unknown computer/, 'never the phone heartbeat');
+  assert.ok((await kv('SMEMBERS', 'hb')).includes(acct.id));
   const un = await ask(['Uninstall Nikao from a computer']);
   const good = code();
   assert.equal((await call(E, { ...pc, uninstall: { nonce: un } }))[0], 400, 'no code, no approval');
@@ -390,6 +392,10 @@ test('tamper: partner alerted at once, once per type per hour; silent phone aler
   assert.match(toPartner().at(-1).text, /uninstalling Nikao from their computer with your code/);
   assert.match((await call(E, { ...pc, uninstall: { nonce: un, code: good } }))[1].error, /expired/, 'a code works once');
   assert.ok(!(await kv('SMEMBERS', 'hb')).includes(`${acct.id}:${pc.device}`), 'removed computer is not watched');
+
+  // At most 10 computers per account.
+  for (let i = 0; i < 10; i++) assert.equal((await call(E, { ...acct, beat: true, device: `box-${i}-0000000` }))[0], 200);
+  assert.equal((await call(E, { ...acct, beat: true, device: 'box-x-0000000' }))[0], 429);
 });
 
 test('admin: only with the password; exception request → admin → partner code → allow entry', async () => {
